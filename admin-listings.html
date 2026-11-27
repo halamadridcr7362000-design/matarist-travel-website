@@ -652,12 +652,18 @@ const QUICKFILL_LABELS = [
 
 // AI tools frequently hand back each label wrapped in markdown bold
 // ("**Title:** value" or "**Title**" on its own line), or prefixed with a
-// bullet/heading marker ("## Title", "- Title"). Strip all of that —
-// including a "**" pair in the MIDDLE of the line (closing the bold run
-// right after the label) — before testing/splitting the line, since the
-// label patterns above expect the bare label text.
+// bullet/heading marker ("## Title", "- Title"), or numbered ("1. Title",
+// "4) Room Type"). Strip all of that — including a "**" pair in the
+// MIDDLE of the line (closing the bold run right after the label) and a
+// leading list number — before testing/splitting the line, since the
+// label patterns above expect the bare label text. Missing the numbered
+// form used to mean NONE of the labels matched (every line still had its
+// "N. " prefix), so extractLabeledFields silently gave up below 3 hits
+// and fell through to the free-text heuristics, which is what let an
+// unrelated "shared" elsewhere in the text override an explicit
+// "4. Room Type" / "Single Room" field.
 function quickfillCleanLine(line){
-  return line.replace(/\*\*/g, '').replace(/^[#>\-••\s]+/, '').trim();
+  return line.replace(/\*\*/g, '').replace(/^[#>\-••\s]+/, '').replace(/^\d+[.)]\s*/, '').trim();
 }
 
 // Handles two shapes of labeled line:
@@ -678,6 +684,11 @@ function extractLabeledFields(text){
   if(hits.length < 3) return null; // too few label matches — treat as free-text instead
   const out = {};
   for(let h=0; h<hits.length; h++){
+    // First occurrence wins: a prose Description/Rules field further down
+    // often restates a fact as a full sentence ("Deposit: 20,000 TL."),
+    // which also matches a label — without this guard that later hit
+    // would silently overwrite the real structured field above it.
+    if(hits[h].key in out) continue;
     const start = hits[h].lineIndex + 1;
     const end = h+1 < hits.length ? hits[h+1].lineIndex : lines.length;
     const continuation = lines.slice(start, end).filter(Boolean).join('\n').trim();
