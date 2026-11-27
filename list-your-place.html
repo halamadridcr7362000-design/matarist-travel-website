@@ -242,6 +242,27 @@ function captureWindow(text, keywordRegex, before, after){
   return words.slice(start, end).join(' ').replace(/[،,.]+$/, '').trim();
 }
 
+// For structured pastes that lay each field out as "N. Label" on its own
+// line followed by the value (same line after a separator, or the next
+// line) — common in descriptions copied out of ChatGPT or a template.
+// Scoping a keyword search to just that field's own value (instead of the
+// whole text) stops an unrelated later mention of the same word — e.g.
+// "bills shared between 2 people" — from overriding an explicit field
+// like "Room Type: Single Room" that appeared earlier.
+function fieldAfterLabel(text, labelRegex){
+  const lines = String(text).split(/\r?\n/).map(l => l.trim());
+  const labelSrc = labelRegex.source;
+  for(let i = 0; i < lines.length; i++){
+    const m = lines[i].match(new RegExp('^(?:\\d+[.)]\\s*)?(?:' + labelSrc + ')\\s*[:\\-]?\\s*(.*)$', 'i'));
+    if(!m) continue;
+    const sameLine = m[1].trim();
+    if(sameLine) return sameLine;
+    const next = lines.slice(i + 1).find(l => l);
+    return next || '';
+  }
+  return '';
+}
+
 function parseListingText(text){
   const t = String(text || '');
   const low = t.toLowerCase();
@@ -252,9 +273,14 @@ function parseListingText(text){
   }
 
   let roomType = 'single';
-  if(/شقة|شقه|apartment|flat|دوبلكس/i.test(t)) roomType = 'apartment';
-  else if(/مشارك|شير|shared/i.test(t)) roomType = 'shared';
-  else if(/دوبل|مزدوج|double/i.test(t)) roomType = 'double';
+  // An explicit "Room Type:" field (or its Arabic equivalent) is read on
+  // its own — never the whole text — so a later, unrelated "shared" (as
+  // in "bills shared between 2 people") can't override it.
+  const roomTypeField = fieldAfterLabel(t, /room\s*type|type\s*of\s*room|نوع\s*الغرفة/i);
+  const roomTypeScope = roomTypeField || t;
+  if(/شقة|شقه|apartment|flat|دوبلكس/i.test(roomTypeScope)) roomType = 'apartment';
+  else if(/مشارك|شير|shared/i.test(roomTypeScope)) roomType = 'shared';
+  else if(/دوبل|مزدوج|double/i.test(roomTypeScope)) roomType = 'double';
 
   let genderPolicy = '';
   if(/بنات|بنت|حريمي|سيدات|girls?|female|women/i.test(t)) genderPolicy = 'Female only';
@@ -265,7 +291,15 @@ function parseListingText(text){
   if(/\$|دولار|usd/i.test(t)) currency = 'USD';
   else if(/€|يورو|eur/i.test(t)) currency = 'EUR';
   let monthlyRent = 0;
-  const rentMatch = t.match(/(\d[\d.,]*)\s*(الف|ألف|k)?\s*(ليرة|ليره|تركي|try|tl|\$|دولار|usd|€|يورو|eur)?/i);
+  // An explicit "Monthly Rent:" field is read for its number alone — no
+  // currency unit required there, since it's already scoped to that one
+  // field. Without such a field, fall back to scanning the whole text,
+  // but now REQUIRE a currency unit on the match: a bare list number like
+  // "1. Title" or "2. District" has no unit, so it can no longer be
+  // mistaken for the rent (it used to be, being the first digit found).
+  const rentField = fieldAfterLabel(t, /monthly\s*rent|rent|الإيجار\s*الشهري|الايجار\s*الشهري|إيجار|ايجار/i);
+  const rentMatch = (rentField && rentField.match(/(\d[\d.,]*)\s*(الف|ألف|k)?/i))
+    || t.match(/(\d[\d.,]*)\s*(الف|ألف|k)?\s*(ليرة|ليره|تركي|try|tl|\$|دولار|usd|€|يورو|eur)/i);
   if(rentMatch){
     let num = parseFloat(rentMatch[1].replace(/,/g,''));
     if(rentMatch[2]) num *= 1000;
