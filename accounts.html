@@ -226,7 +226,13 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-h
 <div class="toast" id="toast"></div>
 
 <script>
-const ADMIN_PASS = 'matarist2025';
+// Real server-side login — same Roomist accommodation admin system
+// (shared Netlify env vars, already in production use there), replacing
+// a plaintext ADMIN_PASS constant that used to sit right here in the
+// page source with no server-side check behind it at all.
+const AUTH_URL = '/.netlify/functions/accommodation-auth';
+function getToken(){ return sessionStorage.getItem('acc_token'); }
+function authHeaders(){ return {'Authorization':'Bearer '+getToken(),'Content-Type':'application/json'}; }
 const BLOBS_URL = '/.netlify/functions/orders';
 let currentCurrency = 'TRY';
 let currentPeriod = 'today';
@@ -257,7 +263,7 @@ let accommodationOrdersCache = [];
 
 async function loadAccommodationOrders(){
   try{
-    const res = await fetch(ACCOMMODATION_TX_URL);
+    const res = await fetch(ACCOMMODATION_TX_URL,{headers:authHeaders()});
     const data = await res.json();
     accommodationOrdersCache = (data.transactions||[]).map(t=>({...t, type:'accommodation'}));
   }catch(e){ accommodationOrdersCache = []; }
@@ -314,7 +320,7 @@ function getOrders(){
 
 async function loadFromBlobs(){
   try{
-    const res = await fetch(BLOBS_URL);
+    const res = await fetch(BLOBS_URL,{headers:authHeaders()});
     const data = await res.json();
     if(data.orders && data.orders.length > 0){
       const local = getOrders();
@@ -369,9 +375,19 @@ async function pollServer(){
 }
 
 // ── Auth ──
-function doLogin(){
+async function doLogin(){
   const pass = document.getElementById('login-pass').value;
-  if(pass === ADMIN_PASS){
+  let ok = false;
+  try{
+    const res = await fetch(AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass})});
+    const data = await res.json();
+    if(res.ok && data.token){
+      sessionStorage.setItem('acc_token', data.token);
+      sessionStorage.setItem('acc_expires', data.expiresAt);
+      ok = true;
+    }
+  }catch(e){ /* falls through to the error message below */ }
+  if(ok){
     document.getElementById('login-screen').style.display='none';
     document.getElementById('app').style.display='block';
     initApp();
@@ -380,9 +396,19 @@ function doLogin(){
   }
 }
 function doLogout(){
+  sessionStorage.removeItem('acc_token');
+  sessionStorage.removeItem('acc_expires');
   document.getElementById('app').style.display='none';
   document.getElementById('login-screen').style.display='flex';
   document.getElementById('login-pass').value='';
+}
+function checkSession(){
+  const exp = parseInt(sessionStorage.getItem('acc_expires')||'0',10);
+  if(getToken() && exp>Date.now()){
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').style.display='block';
+    initApp();
+  }
 }
 
 // ── Init ──
@@ -625,6 +651,7 @@ function showToast(msg,type='success'){
   t.textContent=msg; t.className='toast '+type+' show';
   setTimeout(()=>t.classList.remove('show'),3000);
 }
+checkSession();
 </script>
 </body>
 </html>

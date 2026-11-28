@@ -45,13 +45,15 @@ async function handleGet(event) {
   const qs = event.queryStringParameters || {};
 
   // Used only by accounts.html to fold accommodation into the shared
-  // company totals. Same trust tier as the existing orders.js (no
-  // server-side auth on reads today, site-wide) — orders.js already
-  // exposes client name/phone at this same tier, so name/phone here isn't
-  // a new exposure. Still narrower than the full record: no landlord
-  // identity, no payment line items — only what accounts.html's reporting
-  // and client-facing columns need.
+  // company totals. This used to skip the session check entirely (with
+  // orders.js, unauthenticated, cited as precedent) — orders.js now
+  // requires a session too, so this does the same: client name/phone
+  // should never be readable with no login, from either endpoint.
   if (qs.action === "accounting-summary") {
+    const session = requireSession(event);
+    if (!session) {
+      return { statusCode: 401, headers, body: JSON.stringify({ error: "Unauthorized" }) };
+    }
     const { data } = await getTransactionsWithEtag();
     const summary = data
       .filter((t) => t.status !== "cancelled")

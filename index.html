@@ -1366,16 +1366,21 @@ function getOrders(){
   try{ return JSON.parse(localStorage.getItem('matarist_orders')||'[]'); }
   catch(e){ return []; }
 }
-function saveOrders(orders){
+function saveOrders(orders, newOrder){
   localStorage.setItem('matarist_orders', JSON.stringify(orders));
-  syncToBlobs(orders);
+  // Sends only the ONE order just submitted — never the visitor's whole
+  // local list. This used to POST the full array, which (since a fresh
+  // visitor's local list only ever has their own order in it) replaced
+  // the server's entire order history with just that one order on every
+  // single public submission, silently erasing everyone else's orders.
+  if(newOrder) syncNewOrderToBlobs(newOrder);
 }
-async function syncToBlobs(orders){
+async function syncNewOrderToBlobs(newOrder){
   try{
     await fetch('/.netlify/functions/orders', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ orders: orders })
+      body: JSON.stringify({ newOrder })
     });
   } catch(e){ console.log('Sync error:', e); }
 }
@@ -1534,7 +1539,7 @@ function submitOrder(type){
   const next = (nums.length ? Math.max(...nums) : 0) + 1;
   data.order_ref = 'MAT-' + String(next).padStart(4,'0');
   orders.unshift(data);
-  saveOrders(orders);
+  saveOrders(orders, data);
 
   document.getElementById('form-'+type).style.display='none';
   document.getElementById('success-'+type).classList.add('show');

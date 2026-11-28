@@ -385,7 +385,16 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-h
 <div class="toast" id="toast"></div>
 
 <script>
-const ADMIN_PASS = 'matarist2025';
+// Real server-side login — shared with the Roomist accommodation admin
+// panel (same Netlify env vars, already configured and in production
+// use there). A client-side-only password check used to guard this page
+// (a plaintext ADMIN_PASS constant, readable by anyone who viewed the
+// page source, with no server enforcing it at all); this now verifies a
+// signed, time-limited session token on every request that touches
+// order data, the same way admin-listings.html already does.
+const AUTH_URL = '/.netlify/functions/accommodation-auth';
+function getToken(){ return sessionStorage.getItem('acc_token'); }
+function authHeaders(){ return {'Authorization':'Bearer '+getToken(),'Content-Type':'application/json'}; }
 let currentService = 'all';
 let currentOrder = null;
 let lastOrderIds = new Set();
@@ -486,12 +495,31 @@ function loadRates(){
 }
 
 // ── Auth ──
-function doLogin(){
+async function doLogin(){
   const pass=document.getElementById('login-pass').value;
-  if(pass===ADMIN_PASS){document.getElementById('login-screen').style.display='none';document.getElementById('app').style.display='block';initApp();}
-  else{document.getElementById('login-error').style.display='block';}
+  try{
+    const res=await fetch(AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass})});
+    const data=await res.json();
+    if(res.ok && data.token){
+      sessionStorage.setItem('acc_token', data.token);
+      sessionStorage.setItem('acc_expires', data.expiresAt);
+      document.getElementById('login-screen').style.display='none';
+      document.getElementById('app').style.display='block';
+      initApp();
+    } else {
+      document.getElementById('login-error').style.display='block';
+    }
+  }catch(e){ document.getElementById('login-error').style.display='block'; }
 }
-function doLogout(){document.getElementById('app').style.display='none';document.getElementById('login-screen').style.display='flex';document.getElementById('login-pass').value='';}
+function checkSession(){
+  const exp=parseInt(sessionStorage.getItem('acc_expires')||'0',10);
+  if(getToken() && exp>Date.now()){
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').style.display='block';
+    initApp();
+  }
+}
+function doLogout(){sessionStorage.removeItem('acc_token');sessionStorage.removeItem('acc_expires');document.getElementById('app').style.display='none';document.getElementById('login-screen').style.display='flex';document.getElementById('login-pass').value='';}
 
 // ── Init ──
 function initApp(){
@@ -506,10 +534,10 @@ function initApp(){
 const BLOBS_URL='/.netlify/functions/orders';
 function getOrders(){try{return JSON.parse(localStorage.getItem('matarist_orders')||'[]');}catch(e){return[];}}
 function saveOrders(orders){localStorage.setItem('matarist_orders',JSON.stringify(orders));syncToBlobs(orders);}
-async function syncToBlobs(orders){try{await fetch(BLOBS_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders})});}catch(e){}}
+async function syncToBlobs(orders){try{await fetch(BLOBS_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({orders})});}catch(e){}}
 async function loadFromBlobs(){
   try{
-    const res=await fetch(BLOBS_URL);const data=await res.json();
+    const res=await fetch(BLOBS_URL,{headers:authHeaders()});const data=await res.json();
     if(data.orders&&data.orders.length>0){const local=getOrders();if(data.orders.length>=local.length){localStorage.setItem('matarist_orders',JSON.stringify(data.orders));return true;}}
   }catch(e){}return false;
 }
@@ -1285,6 +1313,7 @@ function closeOrderModal(e){if(e.target===document.getElementById('order-modal')
 function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));document.getElementById('page-'+page)?.classList.add('active');document.getElementById('nav-'+page)?.classList.add('active');refreshOrders();}
 function showToast(msg,type='success'){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type+' show';setTimeout(()=>t.classList.remove('show'),3000);}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+checkSession();
 </script>
 </body>
 </html>
