@@ -216,8 +216,13 @@ tr.clickable:hover td{background:var(--surface2)}
         <div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">Keyword matching, not real AI — it catches district, price, room type, gender, furnishing, bills and transport from common phrasing. Always review before saving.</div>
       </div>
       <div class="form-grid">
-        <div class="form-row"><label>Title</label><input id="lf-title"></div>
-        <div class="form-row"><label>District</label><input id="lf-district" list="dl-district"></div>
+        <div class="form-row"><label>Title</label><input id="lf-title">
+          <button type="button" class="btn secondary small" style="margin-top:6px" onclick="suggestListingTitle()">✨ Suggest title from fields below</button>
+        </div>
+        <div class="form-row"><label>District</label>
+          <select id="lf-district" onchange="populateNeighborhoodSelect()"><option value="">— Select district —</option></select>
+        </div>
+        <div class="form-row"><label>Neighborhood</label><select id="lf-neighborhood"><option value="">— Select neighborhood —</option></select></div>
         <div class="form-row"><label>Building / property group (optional)</label><input id="lf-building" list="dl-building" placeholder="e.g. Şişli - Gold Apt 4">
           <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">Type the exact same name on every room in this same house/building — their listing pages will then show each other as "other rooms here".</div>
         </div>
@@ -233,7 +238,6 @@ tr.clickable:hover td{background:var(--surface2)}
         <div class="form-row"><label>Furnishing</label><input id="lf-furnishing" list="dl-furnishing" placeholder="furnished / unfurnished"></div>
         <div class="form-row"><label>Gender preference</label><input id="lf-gender" list="dl-gender" placeholder="male / female / mixed"></div>
         <div class="form-row"><label>Nearby transport</label><input id="lf-transport" list="dl-transport"></div>
-        <datalist id="dl-district"></datalist>
         <datalist id="dl-building"></datalist>
         <datalist id="dl-deposit"></datalist>
         <datalist id="dl-bills"></datalist>
@@ -400,6 +404,7 @@ async function loadListings(){
     return (b.updatedAt||0)-(a.updatedAt||0);
   });
   populateListingsDistrictFilter();
+  populateDistrictSelect();
   renderListingsTable();
   populateListingSelect();
   populateNotifyListingSelect();
@@ -410,70 +415,147 @@ async function loadListings(){
   badge.textContent = pendingCount;
 }
 
-// Collapses every variant spelling of a district into the one real Istanbul
-// ilçe it belongs to (stripped of ", Istanbul" suffixes, trailing spaces,
-// and sub-neighborhood tags) so the district filter on the public site
-// shows one clean entry per real district instead of 3-4 near-duplicates
-// for the same place. Verified against each listing's title + pinned
-// lat/lng before mapping, not just string-matched. Keys are matched after
-// trimming the raw district string.
-const DISTRICT_CANONICAL_MAP = {
-  "Alibeyköy, Eyüpsultan": "Eyüpsultan",
-  "Altınşehir, Istanbul": "Ümraniye", // mislabeled — title/pin are both Ümraniye, not Esenyurt/Altınşehir
-  "Ambarlı, Avcılar, Istanbul": "Avcılar",
-  "Ataşehir, Istanbul": "Ataşehir",
-  "Avcılar": "Avcılar",
-  "Avcılar, Istanbul": "Avcılar",
-  "Başakşehir": "Başakşehir",
-  "Bayrampaşa": "Bayrampaşa",
-  "Beşiktaş": "Beşiktaş",
-  "Beykoz": "Beykoz",
-  "Beyoğlu, Taksim, Istanbul": "Beyoğlu",
-  "Çağlayan, Istanbul": "Kağıthane",
-  "Çekmeköy": "Çekmeköy",
-  "Cumhuriyet Mahallesi, Beylikdüzü": "Beylikdüzü",
-  "Esenyurt": "Esenyurt",
-  "Esenyurt, Istanbul": "Esenyurt",
-  "Esenyurt, Meydan, Istanbul": "Esenyurt",
-  "Eyüpsultan, Istanbul": "Eyüpsultan",
-  "Fatih": "Fatih",
-  "Fatih – Molla Gürani Mahallesi": "Fatih",
-  "Gaziosmanpaşa": "Gaziosmanpaşa",
-  "Güngören": "Güngören",
-  "Haramidere": "Esenyurt",
-  "Haramidere, Esenyurt": "Esenyurt",
-  "Kağıthane": "Kağıthane",
-  "Levent": "Beşiktaş",
-  "Osmanbey, Şişli": "Şişli",
-  "Sakarya Mahallesi, Eyüpsultan": "Eyüpsultan",
-  "Sancaktepe": "Sancaktepe",
-  "Şirinevler": "Bahçelievler",
-  "Şirinevler, Istanbul": "Bahçelievler",
-  "Şişli, Istanbul": "Şişli",
-  "Şükrü Bey, Avcılar": "Avcılar",
-  "Şükrü Bey, Avcılar, Istanbul": "Avcılar",
-  "Üsküdar": "Üsküdar",
-  "Üsküdar, Istanbul": "Üsküdar",
-  "Zeytinburnu": "Zeytinburnu",
+// ===== Istanbul district/neighborhood taxonomy =====
+// Keep this block in sync with netlify/functions/_lib/istanbul-districts.js
+// (the server-side copy) — duplicated here because this is a plain static
+// page with no build step to share a module from.
+//
+// ISTANBUL_DISTRICTS is the fixed, official list of all 39 Istanbul ilçe —
+// always offered in full in the District dropdown below, regardless of
+// whether Roomst currently has a listing there, so picking a brand-new
+// district for a new room is never blocked.
+const ISTANBUL_DISTRICTS = [
+  "Adalar", "Arnavutköy", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler",
+  "Bakırköy", "Başakşehir", "Bayrampaşa", "Beşiktaş", "Beykoz", "Beylikdüzü",
+  "Beyoğlu", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt",
+  "Eyüpsultan", "Fatih", "Gaziosmanpaşa", "Güngören", "Kadıköy", "Kağıthane",
+  "Kartal", "Küçükçekmece", "Maltepe", "Pendik", "Sancaktepe", "Sarıyer",
+  "Silivri", "Sultanbeyli", "Sultangazi", "Şile", "Şişli", "Tuzla",
+  "Ümraniye", "Üsküdar", "Zeytinburnu",
+];
+
+// Neighborhood options per district — only needs to cover neighborhoods
+// Roomst actually lists rooms in today, plus a trailing "Other" so picking
+// a not-yet-listed neighborhood never blocks saving. Extend a district's
+// list over time as new neighborhoods come up; don't invent ahead of need.
+const ISTANBUL_NEIGHBORHOODS = {
+  "Avcılar": ["Şükrü Bey", "Mustafa Kemal", "Cihangir", "Gümüşpala", "Ambarlı", "Avcılar Merkez", "Other"],
+  "Bahçelievler": ["Şirinevler", "Bahçelievler Merkez", "Other"],
+  "Başakşehir": ["Kayaşehir", "Other"],
+  "Beşiktaş": ["Levent", "Other"],
+  "Beylikdüzü": ["Cumhuriyet", "Adnan Kahveci", "Other"],
+  "Beyoğlu": ["Taksim", "Galata", "Other"],
+  "Esenyurt": ["Cumhuriyet", "Haramidere", "Esenyurt Meydan", "Son Evler", "Ak Tower", "Asila Kent Residence", "Crystal Residence", "Innova", "Acun Kent", "Other"],
+  "Eyüpsultan": ["Alibeyköy", "Sakarya Mahallesi", "Other"],
+  "Fatih": ["Fındıkzade", "Aksaray", "Şehremini", "Molla Gürani", "Other"],
+  "Kadıköy": ["Yeldeğirmeni", "Other"],
+  "Kağıthane": ["Çağlayan", "Harmantepe", "Other"],
+  "Küçükçekmece": ["Sefaköy", "Other"],
+  "Sarıyer": ["Ayazağa", "Other"],
+  "Şişli": ["Osmanbey", "Mecidiyeköy", "Other"],
+  "Ümraniye": ["Altınşehir", "Other"],
+  "Üsküdar": ["Küplüce", "Burhaniye", "Other"],
+  "Zeytinburnu": ["Cevizlibağ", "Sümer", "Other"],
 };
 
+function neighborhoodOptionsFor(district){
+  return ISTANBUL_NEIGHBORHOODS[district] || ["Other"];
+}
+
+// One-time data-cleanup table: every raw "district" string that was ever
+// typed into the old free-text field, mapped to its correct, clean
+// {district, neighborhood}. Verified against each listing's title + pinned
+// lat/lng before mapping, not just string-matched. Used by normalizeDistricts()
+// below — new listings never need this, they're created directly from the
+// two dropdowns. "Cumhuriyet" alone (no district qualifier) was confirmed
+// by the user 2026-12 as Cumhuriyet Caddesi, Esenyurt's best-known street.
+const LEGACY_DISTRICT_MAP = {
+  "Alibeyköy, Eyüpsultan": { district: "Eyüpsultan", neighborhood: "Alibeyköy" },
+  "Altınşehir, Istanbul": { district: "Ümraniye", neighborhood: "Altınşehir" },
+  "Ambarlı, Avcılar, Istanbul": { district: "Avcılar", neighborhood: "Ambarlı" },
+  "Ataşehir": { district: "Ataşehir", neighborhood: null },
+  "Ataşehir, Istanbul": { district: "Ataşehir", neighborhood: null },
+  "Avcılar": { district: "Avcılar", neighborhood: null },
+  "Avcılar, Istanbul": { district: "Avcılar", neighborhood: null },
+  "Ayazağa": { district: "Sarıyer", neighborhood: "Ayazağa" },
+  "Bağcılar": { district: "Bağcılar", neighborhood: null },
+  "Bahçelievler": { district: "Bahçelievler", neighborhood: null },
+  "Başakşehir": { district: "Başakşehir", neighborhood: null },
+  "Bayrampaşa": { district: "Bayrampaşa", neighborhood: null },
+  "Beşiktaş": { district: "Beşiktaş", neighborhood: null },
+  "Beykoz": { district: "Beykoz", neighborhood: null },
+  "Beylikdüzü": { district: "Beylikdüzü", neighborhood: null },
+  "Beyoğlu": { district: "Beyoğlu", neighborhood: null },
+  "Beyoğlu, Taksim, Istanbul": { district: "Beyoğlu", neighborhood: "Taksim" },
+  "Çağlayan, Istanbul": { district: "Kağıthane", neighborhood: "Çağlayan" },
+  "Çekmeköy": { district: "Çekmeköy", neighborhood: null },
+  "Cevizlibağ": { district: "Zeytinburnu", neighborhood: "Cevizlibağ" },
+  "Cumhuriyet": { district: "Esenyurt", neighborhood: "Cumhuriyet" },
+  "Cumhuriyet Mahallesi, Beylikdüzü": { district: "Beylikdüzü", neighborhood: "Cumhuriyet" },
+  "Esenler": { district: "Esenler", neighborhood: null },
+  "Esenyurt": { district: "Esenyurt", neighborhood: null },
+  "Esenyurt, Istanbul": { district: "Esenyurt", neighborhood: null },
+  "Esenyurt, Meydan, Istanbul": { district: "Esenyurt", neighborhood: "Esenyurt Meydan" },
+  "Eyüpsultan": { district: "Eyüpsultan", neighborhood: null },
+  "Eyüpsultan, Istanbul": { district: "Eyüpsultan", neighborhood: null },
+  "Fatih": { district: "Fatih", neighborhood: null },
+  "Fatih – Molla Gürani Mahallesi": { district: "Fatih", neighborhood: "Molla Gürani" },
+  "Findikzade": { district: "Fatih", neighborhood: "Fındıkzade" },
+  "Gaziosmanpaşa": { district: "Gaziosmanpaşa", neighborhood: null },
+  "Güngören": { district: "Güngören", neighborhood: null },
+  "Haramidere": { district: "Esenyurt", neighborhood: "Haramidere" },
+  "Haramidere, Esenyurt": { district: "Esenyurt", neighborhood: "Haramidere" },
+  "Kayaşehir": { district: "Başakşehir", neighborhood: "Kayaşehir" },
+  "Kağıthane": { district: "Kağıthane", neighborhood: null },
+  "Küçükçekmece": { district: "Küçükçekmece", neighborhood: null },
+  "Küçükçekmece – Sefaköy, Istanbul": { district: "Küçükçekmece", neighborhood: "Sefaköy" },
+  "Levent": { district: "Beşiktaş", neighborhood: "Levent" },
+  "Osmanbey, Şişli": { district: "Şişli", neighborhood: "Osmanbey" },
+  "Pendik": { district: "Pendik", neighborhood: null },
+  "Sakarya Mahallesi, Eyüpsultan": { district: "Eyüpsultan", neighborhood: "Sakarya Mahallesi" },
+  "Sancaktepe": { district: "Sancaktepe", neighborhood: null },
+  "Sefaköy, Küçükçekmece": { district: "Küçükçekmece", neighborhood: "Sefaköy" },
+  "Yeldeğirmeni – Kadıköy": { district: "Kadıköy", neighborhood: "Yeldeğirmeni" },
+  "Zeytinburnu": { district: "Zeytinburnu", neighborhood: null },
+  "taksım": { district: "Beyoğlu", neighborhood: "Taksim" },
+  "Ümraniye": { district: "Ümraniye", neighborhood: null },
+  "Üsküdar": { district: "Üsküdar", neighborhood: null },
+  "Üsküdar, Istanbul": { district: "Üsküdar", neighborhood: null },
+  "Şirinevler": { district: "Bahçelievler", neighborhood: "Şirinevler" },
+  "Şirinevler, Istanbul": { district: "Bahçelievler", neighborhood: "Şirinevler" },
+  "Şişli": { district: "Şişli", neighborhood: null },
+  "Şişli, Istanbul": { district: "Şişli", neighborhood: null },
+  "Şükrü Bey, Avcılar": { district: "Avcılar", neighborhood: "Şükrü Bey" },
+  "Şükrü Bey, Avcılar, Istanbul": { district: "Avcılar", neighborhood: "Şükrü Bey" },
+};
+
+// Back-compat shim: a couple of places (subscriber-district matching) only
+// need the plain district string, not the neighborhood too.
 function canonicalDistrict(raw){
   const trimmed = String(raw || '').trim();
-  return DISTRICT_CANONICAL_MAP[trimmed] || trimmed;
+  const hit = LEGACY_DISTRICT_MAP[trimmed];
+  return hit ? hit.district : trimmed;
 }
 
 async function normalizeDistricts(){
   const changes = listingsCache
-    .map(l => ({ l, next: canonicalDistrict(l.district) }))
-    .filter(x => x.next !== (x.l.district || ''));
+    .map(l => {
+      const hit = LEGACY_DISTRICT_MAP[String(l.district || '').trim()];
+      if(!hit) return null;
+      const districtChanged = hit.district !== (l.district || '');
+      const neighborhoodChanged = (hit.neighborhood || '') !== (l.neighborhood || '');
+      if(!districtChanged && !neighborhoodChanged) return null;
+      return { l, district: hit.district, neighborhood: hit.neighborhood || '' };
+    })
+    .filter(Boolean);
   if(!changes.length){ showToast('Districts are already clean — nothing to do', 'success'); return; }
-  const preview = changes.slice(0, 12).map(x => `"${x.l.district}" → "${x.next}"`).join('\n')
+  const preview = changes.slice(0, 12).map(x => `"${x.l.district}"${x.l.neighborhood?` / "${x.l.neighborhood}"`:''} → "${x.district}"${x.neighborhood?` / "${x.neighborhood}"`:''}`).join('\n')
     + (changes.length > 12 ? `\n…and ${changes.length - 12} more` : '');
-  if(!confirm(`This will update the district on ${changes.length} listing(s):\n\n${preview}\n\nProceed?`)) return;
+  if(!confirm(`This will update the district/neighborhood on ${changes.length} listing(s):\n\n${preview}\n\nProceed?`)) return;
   let ok = 0, fail = 0;
-  for(const { l, next } of changes){
+  for(const { l, district, neighborhood } of changes){
     try{
-      const res = await fetch(LISTINGS_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({action:'update', id:l.id, district: next})});
+      const res = await fetch(LISTINGS_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({action:'update', id:l.id, district, neighborhood})});
       if(res.ok) ok++; else fail++;
     }catch(e){ fail++; }
   }
@@ -481,12 +563,47 @@ async function normalizeDistricts(){
   await loadListings();
 }
 
+// Fills the District select with the full fixed 39-district list (always
+// all of them, not just districts currently in use — see comment above
+// ISTANBUL_DISTRICTS) and wires up the dependent Neighborhood select.
+function populateDistrictSelect(){
+  const sel = document.getElementById('lf-district');
+  if(sel.options.length <= 1){
+    sel.innerHTML = '<option value="">— Select district —</option>' + ISTANBUL_DISTRICTS.map(d=>`<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+  }
+}
+
+function populateNeighborhoodSelect(){
+  const district = document.getElementById('lf-district').value;
+  const sel = document.getElementById('lf-neighborhood');
+  const prev = sel.value;
+  const options = district ? neighborhoodOptionsFor(district) : [];
+  sel.innerHTML = '<option value="">— None / not applicable —</option>' + options.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  if(options.includes(prev)) sel.value = prev;
+}
+
+// Builds a consistent "{Room Type} for {Girls/Boys/Mixed} – {Neighborhood},
+// {District}" title from whatever's already filled in, so every listing
+// reads the same shape instead of each one being phrased from scratch.
+function suggestListingTitle(){
+  const roomType = document.getElementById('lf-roomtype').value;
+  const typeLabel = {single:'Single Room',double:'Double Room',shared:'Shared Room',apartment:'Entire Apartment'}[roomType] || 'Room';
+  const theme = adminGenderTheme(document.getElementById('lf-gender').value);
+  const genderLabel = theme==='girls' ? 'Girls' : theme==='boys' ? 'Boys' : theme==='mixed' ? 'Mixed' : '';
+  const district = document.getElementById('lf-district').value;
+  const neighborhood = document.getElementById('lf-neighborhood').value;
+  const place = [neighborhood, district].filter(Boolean).join(', ');
+  const title = [typeLabel, genderLabel ? `for ${genderLabel}` : '', place ? `– ${place}` : ''].filter(Boolean).join(' ');
+  if(title) document.getElementById('lf-title').value = title;
+  else showToast('Fill in room type / gender / district first', 'error');
+}
+
 // Lets the admin reuse values already typed on past listings instead of
-// retyping the same district/deposit/bills/etc. wording every time —
-// a couple of keystrokes brings up what was entered before.
+// retyping the same deposit/bills/etc. wording every time — a couple of
+// keystrokes brings up what was entered before.
 function populateFieldDatalists(){
   const fields = {
-    'dl-district': 'district', 'dl-deposit': 'deposit', 'dl-bills': 'bills',
+    'dl-deposit': 'deposit', 'dl-bills': 'bills',
     'dl-furnishing': 'furnishing', 'dl-gender': 'genderPolicy', 'dl-transport': 'transport',
     'dl-building': 'buildingId',
   };
@@ -536,7 +653,7 @@ function renderListingsTable(){
   tbody.innerHTML = rows.map(l=>`
     <tr class="clickable" onclick="openListingForm('${l.id}')">
       <td>${l.submittedByOwner?'<i class="fa-solid fa-user-plus" style="color:var(--gold-light)" title="Submitted by owner"></i> ':''}${escapeHtml(l.title)}</td>
-      <td>${escapeHtml(l.district)}</td>
+      <td>${escapeHtml(l.district)}${l.neighborhood?` <span style="color:var(--text-muted)">· ${escapeHtml(l.neighborhood)}</span>`:''}</td>
       <td>${escapeHtml(l.roomType)}</td>
       <td>${l.monthlyRent} ${escapeHtml(l.currency)}</td>
       <td><span class="badge ${l.status}">${l.status==='pending'?'needs review':l.status}</span></td>
@@ -800,7 +917,8 @@ function quickFillListingForm(){
   if(!text){ showToast('Paste a description first', 'error'); return; }
   const r = parseListingText(text);
   if(r.title) document.getElementById('lf-title').value = r.title;
-  if(r.district) document.getElementById('lf-district').value = r.district;
+  if(r.district){ document.getElementById('lf-district').value = r.district; }
+  populateNeighborhoodSelect();
   if(r.buildingId) document.getElementById('lf-building').value = r.buildingId;
   document.getElementById('lf-roomtype').value = r.roomType;
   if(r.monthlyRent) document.getElementById('lf-rent').value = r.monthlyRent;
@@ -824,6 +942,8 @@ function openListingForm(id){
   document.getElementById('lf-quickfill').value = '';
   document.getElementById('lf-title').value = l ? l.title : '';
   document.getElementById('lf-district').value = l ? l.district : '';
+  populateNeighborhoodSelect();
+  document.getElementById('lf-neighborhood').value = l ? (l.neighborhood || '') : '';
   document.getElementById('lf-building').value = l ? l.buildingId||'' : '';
   document.getElementById('lf-roomtype').value = l ? l.roomType : 'single';
   document.getElementById('lf-rent').value = l ? l.monthlyRent : '';
@@ -962,6 +1082,7 @@ async function saveListing(){
   const payload = {
     title: document.getElementById('lf-title').value,
     district: document.getElementById('lf-district').value,
+    neighborhood: document.getElementById('lf-neighborhood').value,
     buildingId: document.getElementById('lf-building').value.trim(),
     roomType: document.getElementById('lf-roomtype').value,
     monthlyRent: parseFloat(document.getElementById('lf-rent').value)||0,

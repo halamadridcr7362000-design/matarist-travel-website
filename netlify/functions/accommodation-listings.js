@@ -224,7 +224,7 @@ async function servePhoto(event, key) {
 // than copying body keys — a public caller never gets to set status, slug,
 // id, or anything not explicitly read out there, no matter what else is in
 // the request body.
-const OWNER_SUBMIT_MAX_LEN = { title: 120, district: 80, description: 2000, rules: 1000, ownerContact: 120, deposit: 80, bills: 120, furnishing: 80, genderPolicy: 40, transport: 160 };
+const OWNER_SUBMIT_MAX_LEN = { title: 120, district: 80, neighborhood: 80, description: 2000, rules: 1000, ownerContact: 120, deposit: 80, bills: 120, furnishing: 80, genderPolicy: 40, transport: 160 };
 const ALLOWED_ROOM_TYPES = ["single", "double", "shared", "apartment"];
 const ALLOWED_CURRENCIES = ["TRY", "USD", "EUR"];
 const OWNER_SUBMIT_MAX_PHOTOS = 8;
@@ -259,6 +259,7 @@ async function handlePost(event) {
       status: "draft",
       title: body.title || "",
       district: body.district || "",
+      neighborhood: body.neighborhood || "",
       roomType: body.roomType || "single",
       monthlyRent: parseFloat(body.monthlyRent) || 0,
       currency: body.currency || "TRY",
@@ -291,7 +292,7 @@ async function handlePost(event) {
 
   if (action === "update") {
     const editable = [
-      "title", "district", "roomType", "monthlyRent", "currency", "deposit",
+      "title", "district", "neighborhood", "roomType", "monthlyRent", "currency", "deposit",
       "bills", "furnishing", "genderPolicy", "transport", "rules",
       "description", "videoUrls", "lat", "lng", "ownerContact", "buildingId",
     ];
@@ -407,6 +408,7 @@ async function handleOwnerSubmit(body) {
     status: "pending",
     title,
     district,
+    neighborhood: String(body.neighborhood || "").trim(),
     roomType,
     monthlyRent,
     currency,

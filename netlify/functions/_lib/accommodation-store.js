@@ -50,7 +50,7 @@ async function saveAllListings(listings) {
 // Fields a visitor is ever allowed to see. Deliberately an allow-list
 // (not a block-list) so a new private field added later is safe by default.
 const PUBLIC_LISTING_FIELDS = [
-  "id", "slug", "status", "title", "district", "roomType", "monthlyRent",
+  "id", "slug", "status", "title", "district", "neighborhood", "roomType", "monthlyRent",
   "currency", "deposit", "bills", "furnishing", "genderPolicy", "transport",
   "rules", "description", "photos", "videoUrls", "lat", "lng", "updatedAt",
   "buildingId",

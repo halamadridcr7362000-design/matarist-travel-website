@@ -122,7 +122,8 @@ footer a{color:var(--gold);text-decoration:none;font-weight:600}
       </div>
       <div class="form-grid">
         <div class="form-row"><label data-i18n="l-title">Title<span class="req">*</span></label><input id="f-title" required maxlength="120" placeholder="e.g. Shared double room near Taksim" data-i18n-ph="ph-title"></div>
-        <div class="form-row"><label data-i18n="l-district">District<span class="req">*</span></label><input id="f-district" required maxlength="80" placeholder="e.g. Şişli" data-i18n-ph="ph-district"></div>
+        <div class="form-row"><label data-i18n="l-district">District<span class="req">*</span></label><select id="f-district" required onchange="populateNeighborhoodSelect()"><option value="">—</option></select></div>
+        <div class="form-row"><label data-i18n="l-neighborhood">Neighborhood</label><select id="f-neighborhood"><option value="">—</option></select></div>
         <div class="form-row"><label data-i18n="l-roomtype">Room type</label>
           <select id="f-roomtype">
             <option value="single" data-i18n="type_single">Single room</option>
@@ -184,8 +185,8 @@ const LISTINGS_URL='/.netlify/functions/accommodation-listings';
 const MAX_PHOTOS = 8;
 
 const translations = {
-  en:{brand:"Roomist",back_listings:"← Browse listings",eyebrow:"For Property Owners",hero_title:"List Your Room or Apartment",hero_sub:"Tell us about your place and we'll handle finding the right tenant — students and young professionals browse MATARIST every day. Every submission is reviewed by our team before it ever goes public.",step1:"Fill in the details",step2:"We review it",step3:"It goes live",form_heading:"Property Details","l-quickfill":"✨ Describe your place in one go (optional)","ph-quickfill":"e.g. Single room in Şişli, 8000 TRY/month, furnished, deposit 1 month, bills included, 5 min to metro","btn-quickfill":"Fill the fields below","quickfill-hint":"Picks up district, price, room type, furnishing and more from your wording — check the fields after and fix anything it missed.","l-title":"Title","l-district":"District","l-roomtype":"Room type","l-rent":"Monthly rent","l-deposit":"Deposit","l-bills":"Bills / utilities","l-furnishing":"Furnishing","l-gender":"Gender preference","l-transport":"Nearby transport","l-contact":"Your phone / WhatsApp","l-description":"Description","l-rules":"House rules","l-map":"Location — click the map to drop a pin (optional)","l-photos":"Photos (optional, up to 8)","l-video":"Video links (YouTube, Vimeo, Google Drive — one per line, optional)","ph-video":"https://...","ph-title":"e.g. Shared double room near Taksim","ph-district":"e.g. Şişli","ph-deposit":"e.g. 1 month","ph-bills":"e.g. included / extra ~500 TRY","ph-furnishing":"furnished / unfurnished","ph-gender":"male / female / mixed","ph-transport":"e.g. 5 min to metro","ph-contact":"+90 5xx xxx xx xx","ph-description":"Describe the room, the building, the neighborhood…","ph-rules":"e.g. no smoking, no pets",type_single:"Single room",type_double:"Double room",type_shared:"Shared room",type_apartment:"Entire apartment",consent_text:"I confirm I'm authorized to list this property and I understand MATARIST will review it before it's published.",btn_submit:"Submit for review",photos_heading:"Add Photos (optional, up to 8)",photos_hint:"Clear, well-lit photos get far more interest. You can also finish without photos.",btn_finish:"Finish",success_title:"Thanks — we've got it!",success_body:"Your submission is now with our team for review. We'll check the details and publish it (or reach out if we need anything else). This usually takes less than 48 hours.",btn_browse:"Browse current listings",err_required:"Please fill in the title, district, and your contact number.",err_generic:"Something went wrong — please try again."},
-  ar:{brand:"Roomist",back_listings:"← تصفح السكنات",eyebrow:"لأصحاب العقارات",hero_title:"أضف غرفتك أو شقتك للإيجار",hero_sub:"احكيلنا عن سكنك وإحنا هنتولى إيجاد المستأجر المناسب — طلاب ومهنيين شباب بيتصفحوا ماتاريست يومياً. كل طلب بيتم مراجعته من فريقنا قبل النشر.",step1:"املأ التفاصيل",step2:"نراجع الطلب",step3:"يتم النشر",form_heading:"تفاصيل العقار","l-quickfill":"✨ اوصف سكنك بكلامك (اختياري)","ph-quickfill":"مثال: غرفة مفردة في شيشلي، 8000 ليرة شهرياً، مفروشة، تأمين شهر، الفواتير شاملة، 5 دقايق من المترو","btn-quickfill":"املأ الحقول تحت","quickfill-hint":"بتاخد المنطقة والسعر ونوع الغرفة والتأثيث وغيرها من كلامك — راجع الحقول بعدها وصحّح أي حاجة فاتتها.","l-title":"العنوان","l-district":"المنطقة","l-roomtype":"نوع الغرفة","l-rent":"الإيجار الشهري","l-deposit":"التأمين","l-bills":"الفواتير","l-furnishing":"التأثيث","l-gender":"الجنس المفضل","l-transport":"المواصلات القريبة","l-contact":"رقم الهاتف / واتساب","l-description":"الوصف","l-rules":"قوانين السكن","l-map":"الموقع — اضغط على الخريطة لتحديد المكان (اختياري)","l-photos":"الصور (اختياري، حتى 8 صور)","l-video":"روابط فيديو (يوتيوب، فيميو، جوجل درايف — رابط في كل سطر، اختياري)","ph-video":"https://...","ph-title":"مثال: غرفة مزدوجة مشتركة قرب تقسيم","ph-district":"مثال: شيشلي","ph-deposit":"مثال: شهر واحد","ph-bills":"مثال: شاملة / إضافية حوالي 500 ليرة","ph-furnishing":"مفروشة / غير مفروشة","ph-gender":"ذكور / إناث / مختلط","ph-transport":"مثال: 5 دقائق من المترو","ph-contact":"+90 5xx xxx xx xx","ph-description":"اوصف الغرفة والمبنى والمنطقة المحيطة…","ph-rules":"مثال: ممنوع التدخين، ممنوع الحيوانات الأليفة",type_single:"غرفة مفردة",type_double:"غرفة مزدوجة",type_shared:"غرفة مشتركة",type_apartment:"شقة كاملة",consent_text:"أؤكد أنني مخوّل بتأجير هذا العقار، وأفهم أن ماتاريست ستراجعه قبل نشره.",btn_submit:"إرسال للمراجعة",photos_heading:"أضف صور (اختياري، حتى 8 صور)",photos_hint:"الصور الواضحة ذات الإضاءة الجيدة بتجذب اهتمام أكتر. تقدر كمان تنهي بدون صور.",btn_finish:"إنهاء",success_title:"شكراً — استلمنا طلبك!",success_body:"طلبك دلوقتي مع فريقنا للمراجعة. هنراجع التفاصيل وننشره (أو نتواصل معاك لو محتاجين أي حاجة إضافية). ده بياخد عادةً أقل من 48 ساعة.",btn_browse:"تصفح السكنات المتاحة حالياً",err_required:"من فضلك املأ العنوان والمنطقة ورقم التواصل.",err_generic:"حصل خطأ — من فضلك حاول تاني."}
+  en:{brand:"Roomist",back_listings:"← Browse listings",eyebrow:"For Property Owners",hero_title:"List Your Room or Apartment",hero_sub:"Tell us about your place and we'll handle finding the right tenant — students and young professionals browse MATARIST every day. Every submission is reviewed by our team before it ever goes public.",step1:"Fill in the details",step2:"We review it",step3:"It goes live",form_heading:"Property Details","l-quickfill":"✨ Describe your place in one go (optional)","ph-quickfill":"e.g. Single room in Şişli, 8000 TRY/month, furnished, deposit 1 month, bills included, 5 min to metro","btn-quickfill":"Fill the fields below","quickfill-hint":"Picks up district, price, room type, furnishing and more from your wording — check the fields after and fix anything it missed.","l-title":"Title","l-district":"District","l-neighborhood":"Neighborhood","l-roomtype":"Room type","l-rent":"Monthly rent","l-deposit":"Deposit","l-bills":"Bills / utilities","l-furnishing":"Furnishing","l-gender":"Gender preference","l-transport":"Nearby transport","l-contact":"Your phone / WhatsApp","l-description":"Description","l-rules":"House rules","l-map":"Location — click the map to drop a pin (optional)","l-photos":"Photos (optional, up to 8)","l-video":"Video links (YouTube, Vimeo, Google Drive — one per line, optional)","ph-video":"https://...","ph-title":"e.g. Shared double room near Taksim","ph-district":"e.g. Şişli","ph-deposit":"e.g. 1 month","ph-bills":"e.g. included / extra ~500 TRY","ph-furnishing":"furnished / unfurnished","ph-gender":"male / female / mixed","ph-transport":"e.g. 5 min to metro","ph-contact":"+90 5xx xxx xx xx","ph-description":"Describe the room, the building, the neighborhood…","ph-rules":"e.g. no smoking, no pets",type_single:"Single room",type_double:"Double room",type_shared:"Shared room",type_apartment:"Entire apartment",consent_text:"I confirm I'm authorized to list this property and I understand MATARIST will review it before it's published.",btn_submit:"Submit for review",photos_heading:"Add Photos (optional, up to 8)",photos_hint:"Clear, well-lit photos get far more interest. You can also finish without photos.",btn_finish:"Finish",success_title:"Thanks — we've got it!",success_body:"Your submission is now with our team for review. We'll check the details and publish it (or reach out if we need anything else). This usually takes less than 48 hours.",btn_browse:"Browse current listings",err_required:"Please fill in the title, district, and your contact number.",err_generic:"Something went wrong — please try again."},
+  ar:{brand:"Roomist",back_listings:"← تصفح السكنات",eyebrow:"لأصحاب العقارات",hero_title:"أضف غرفتك أو شقتك للإيجار",hero_sub:"احكيلنا عن سكنك وإحنا هنتولى إيجاد المستأجر المناسب — طلاب ومهنيين شباب بيتصفحوا ماتاريست يومياً. كل طلب بيتم مراجعته من فريقنا قبل النشر.",step1:"املأ التفاصيل",step2:"نراجع الطلب",step3:"يتم النشر",form_heading:"تفاصيل العقار","l-quickfill":"✨ اوصف سكنك بكلامك (اختياري)","ph-quickfill":"مثال: غرفة مفردة في شيشلي، 8000 ليرة شهرياً، مفروشة، تأمين شهر، الفواتير شاملة، 5 دقايق من المترو","btn-quickfill":"املأ الحقول تحت","quickfill-hint":"بتاخد المنطقة والسعر ونوع الغرفة والتأثيث وغيرها من كلامك — راجع الحقول بعدها وصحّح أي حاجة فاتتها.","l-title":"العنوان","l-district":"المنطقة","l-neighborhood":"الحي","l-roomtype":"نوع الغرفة","l-rent":"الإيجار الشهري","l-deposit":"التأمين","l-bills":"الفواتير","l-furnishing":"التأثيث","l-gender":"الجنس المفضل","l-transport":"المواصلات القريبة","l-contact":"رقم الهاتف / واتساب","l-description":"الوصف","l-rules":"قوانين السكن","l-map":"الموقع — اضغط على الخريطة لتحديد المكان (اختياري)","l-photos":"الصور (اختياري، حتى 8 صور)","l-video":"روابط فيديو (يوتيوب، فيميو، جوجل درايف — رابط في كل سطر، اختياري)","ph-video":"https://...","ph-title":"مثال: غرفة مزدوجة مشتركة قرب تقسيم","ph-district":"مثال: شيشلي","ph-deposit":"مثال: شهر واحد","ph-bills":"مثال: شاملة / إضافية حوالي 500 ليرة","ph-furnishing":"مفروشة / غير مفروشة","ph-gender":"ذكور / إناث / مختلط","ph-transport":"مثال: 5 دقائق من المترو","ph-contact":"+90 5xx xxx xx xx","ph-description":"اوصف الغرفة والمبنى والمنطقة المحيطة…","ph-rules":"مثال: ممنوع التدخين، ممنوع الحيوانات الأليفة",type_single:"غرفة مفردة",type_double:"غرفة مزدوجة",type_shared:"غرفة مشتركة",type_apartment:"شقة كاملة",consent_text:"أؤكد أنني مخوّل بتأجير هذا العقار، وأفهم أن ماتاريست ستراجعه قبل نشره.",btn_submit:"إرسال للمراجعة",photos_heading:"أضف صور (اختياري، حتى 8 صور)",photos_hint:"الصور الواضحة ذات الإضاءة الجيدة بتجذب اهتمام أكتر. تقدر كمان تنهي بدون صور.",btn_finish:"إنهاء",success_title:"شكراً — استلمنا طلبك!",success_body:"طلبك دلوقتي مع فريقنا للمراجعة. هنراجع التفاصيل وننشره (أو نتواصل معاك لو محتاجين أي حاجة إضافية). ده بياخد عادةً أقل من 48 ساعة.",btn_browse:"تصفح السكنات المتاحة حالياً",err_required:"من فضلك املأ العنوان والمنطقة ورقم التواصل.",err_generic:"حصل خطأ — من فضلك حاول تاني."}
 };
 function setLang(lang){
   localStorage.setItem('acc_lang', lang);
@@ -228,6 +229,52 @@ const QUICKFILL_DISTRICT_ALIASES = {
   'Gaziosmanpaşa': ['gaziosmanpaşa','gaziosmanpasa','غازي عثمان باشا'],
   'Başakşehir': ['başakşehir','basaksehir','باشاك شهير'],
 };
+
+// ===== Istanbul district/neighborhood taxonomy =====
+// Keep in sync with netlify/functions/_lib/istanbul-districts.js and
+// admin-listings.html's copy — duplicated here because this is a plain
+// static page with no build step to share a module from. The District
+// field offers the full fixed 39-district list so an owner can always
+// pick their district even if Roomst has no listing there yet.
+const ISTANBUL_DISTRICTS = [
+  "Adalar", "Arnavutköy", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler",
+  "Bakırköy", "Başakşehir", "Bayrampaşa", "Beşiktaş", "Beykoz", "Beylikdüzü",
+  "Beyoğlu", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt",
+  "Eyüpsultan", "Fatih", "Gaziosmanpaşa", "Güngören", "Kadıköy", "Kağıthane",
+  "Kartal", "Küçükçekmece", "Maltepe", "Pendik", "Sancaktepe", "Sarıyer",
+  "Silivri", "Sultanbeyli", "Sultangazi", "Şile", "Şişli", "Tuzla",
+  "Ümraniye", "Üsküdar", "Zeytinburnu",
+];
+const ISTANBUL_NEIGHBORHOODS = {
+  "Avcılar": ["Şükrü Bey", "Mustafa Kemal", "Cihangir", "Gümüşpala", "Ambarlı", "Avcılar Merkez", "Other"],
+  "Bahçelievler": ["Şirinevler", "Bahçelievler Merkez", "Other"],
+  "Başakşehir": ["Kayaşehir", "Other"],
+  "Beşiktaş": ["Levent", "Other"],
+  "Beylikdüzü": ["Cumhuriyet", "Adnan Kahveci", "Other"],
+  "Beyoğlu": ["Taksim", "Galata", "Other"],
+  "Esenyurt": ["Cumhuriyet", "Haramidere", "Esenyurt Meydan", "Son Evler", "Ak Tower", "Asila Kent Residence", "Crystal Residence", "Innova", "Acun Kent", "Other"],
+  "Eyüpsultan": ["Alibeyköy", "Sakarya Mahallesi", "Other"],
+  "Fatih": ["Fındıkzade", "Aksaray", "Şehremini", "Molla Gürani", "Other"],
+  "Kadıköy": ["Yeldeğirmeni", "Other"],
+  "Kağıthane": ["Çağlayan", "Harmantepe", "Other"],
+  "Küçükçekmece": ["Sefaköy", "Other"],
+  "Sarıyer": ["Ayazağa", "Other"],
+  "Şişli": ["Osmanbey", "Mecidiyeköy", "Other"],
+  "Ümraniye": ["Altınşehir", "Other"],
+  "Üsküdar": ["Küplüce", "Burhaniye", "Other"],
+  "Zeytinburnu": ["Cevizlibağ", "Sümer", "Other"],
+};
+
+function populateDistrictSelect(){
+  const sel = document.getElementById('f-district');
+  sel.innerHTML = '<option value="">—</option>' + ISTANBUL_DISTRICTS.map(d=>`<option value="${d}">${d}</option>`).join('');
+}
+function populateNeighborhoodSelect(){
+  const district = document.getElementById('f-district').value;
+  const sel = document.getElementById('f-neighborhood');
+  const options = district ? (ISTANBUL_NEIGHBORHOODS[district] || ["Other"]) : [];
+  sel.innerHTML = '<option value="">—</option>' + options.map(n=>`<option value="${n}">${n}</option>`).join('');
+}
 
 // Grabs the matched keyword plus a few surrounding whitespace-split words,
 // instead of "everything up to the next punctuation" — Arabic sentences
@@ -329,6 +376,7 @@ function quickFillPlaceForm(){
   const r = parseListingText(text);
   if(r.title) document.getElementById('f-title').value = r.title;
   if(r.district) document.getElementById('f-district').value = r.district;
+  populateNeighborhoodSelect();
   document.getElementById('f-roomtype').value = r.roomType;
   if(r.monthlyRent) document.getElementById('f-rent').value = r.monthlyRent;
   document.getElementById('f-currency').value = r.currency;
@@ -391,6 +439,7 @@ async function submitListing(e){
   errEl.style.display='none';
   const title = document.getElementById('f-title').value.trim();
   const district = document.getElementById('f-district').value.trim();
+  const neighborhood = document.getElementById('f-neighborhood').value.trim();
   const ownerContact = document.getElementById('f-contact').value.trim();
   if(!title || !district || !ownerContact || !document.getElementById('f-consent').checked){
     errEl.textContent = t('err_required'); errEl.style.display='block';
@@ -401,7 +450,7 @@ async function submitListing(e){
   const payload = {
     action:'submit',
     website: document.getElementById('f-website').value, // honeypot
-    title, district,
+    title, district, neighborhood,
     roomType: document.getElementById('f-roomtype').value,
     monthlyRent: parseFloat(document.getElementById('f-rent').value)||0,
     currency: document.getElementById('f-currency').value,
@@ -462,6 +511,7 @@ function compressImage(file){
 }
 
 setLang(localStorage.getItem('acc_lang') || 'en');
+populateDistrictSelect();
 initMap();
 </script>
 </body>

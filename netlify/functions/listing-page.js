@@ -40,6 +40,12 @@ function haversineKm(lat1, lng1, lat2, lng2) {
 // (b) a short "similar nearby" list, scored by same-district first and
 // map-pin proximity second so it still surfaces something sensible for
 // listings that only have a district and no exact pin.
+//
+// Gender policy is a hard filter first: a girls' listing's "similar
+// nearby" must not surface boys' rooms and vice versa (mixed stays its
+// own bucket too). Only fall back to ignoring gender if the catalog has
+// literally nothing else matching anywhere — showing something imperfect
+// beats showing nothing.
 function findRelatedListings(pub, allListings) {
   const candidates = allListings
     .filter((l) => l.id !== pub.id && isPubliclyVisible(l))
@@ -49,22 +55,41 @@ function findRelatedListings(pub, allListings) {
     ? candidates.filter((c) => c.buildingId && c.buildingId === pub.buildingId)
     : [];
   const usedIds = new Set(sameBuilding.map((c) => c.id));
+  const rest = candidates.filter((c) => !usedIds.has(c.id));
+
+  const pubTheme = genderTheme(pub.genderPolicy);
+  const sameGenderPool = pub.genderPolicy ? rest.filter((c) => genderTheme(c.genderPolicy) === pubTheme) : rest;
+  const pool = sameGenderPool.length ? sameGenderPool : rest;
 
   const hasPin = typeof pub.lat === "number" && typeof pub.lng === "number";
-  const related = candidates
-    .filter((c) => !usedIds.has(c.id))
+  const distanceTo = (c) =>
+    hasPin && typeof c.lat === "number" && typeof c.lng === "number" ? haversineKm(pub.lat, pub.lng, c.lat, c.lng) : Infinity;
+
+  let related = pool
     .map((c) => {
       let score = 0;
       if (c.district && c.district === pub.district) score += 100;
       if (hasPin && typeof c.lat === "number" && typeof c.lng === "number") {
-        score += Math.max(0, 50 - haversineKm(pub.lat, pub.lng, c.lat, c.lng));
+        score += Math.max(0, 50 - distanceTo(c));
       }
       return { c, score };
     })
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
     .map((x) => x.c);
+
+  // Same-district/near-pin matches weren't enough (e.g. a district with
+  // only one listing of this gender) — fill the rest from the same-gender
+  // pool, closest pin first, rather than showing an empty section.
+  if (related.length < 4) {
+    const already = new Set(related.map((c) => c.id));
+    const filler = pool
+      .filter((c) => !already.has(c.id))
+      .sort((a, b) => distanceTo(a) - distanceTo(b))
+      .slice(0, 4 - related.length);
+    related = related.concat(filler);
+  }
+  related = related.slice(0, 4);
 
   return { sameBuilding, related };
 }
