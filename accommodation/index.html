@@ -768,9 +768,39 @@ async function loadListings(){
     allListings = data.listings || [];
   }catch(e){ allListings = []; }
   populateDistricts();
+  restoreFilterState();
   renderGrid();
   renderMap();
   updateHeroStats();
+}
+
+const FILTERS_STORAGE_KEY = 'acc_filters';
+
+// Remembers the current filter selection for this browser tab, so opening
+// a listing and pressing Back doesn't lose the search and dump the visitor
+// back at "all districts, no filters" — see restoreFilterState() below.
+function saveFilterState(){
+  try{
+    sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({
+      district: document.getElementById('f-district').value,
+      gender: document.getElementById('f-gender').value,
+      type: document.getElementById('f-type').value,
+      maxPrice: document.getElementById('f-max-price').value,
+    }));
+  }catch(e){}
+}
+
+// Must run after populateDistricts() has filled in the district <option>s —
+// otherwise the saved district value wouldn't match any option yet and the
+// select would silently stay on "All districts".
+function restoreFilterState(){
+  let saved;
+  try{ saved = JSON.parse(sessionStorage.getItem(FILTERS_STORAGE_KEY) || 'null'); }catch(e){ saved = null; }
+  if(!saved) return;
+  if(saved.district) document.getElementById('f-district').value = saved.district;
+  if(saved.gender) document.getElementById('f-gender').value = saved.gender;
+  if(saved.type) document.getElementById('f-type').value = saved.type;
+  if(saved.maxPrice) document.getElementById('f-max-price').value = saved.maxPrice;
 }
 
 function updateHeroStats(){
@@ -860,6 +890,7 @@ function filteredListings(){
 // Scrolling to the listings section and showing a brief loading state makes
 // the search feel like it actually happened.
 function applyFilters(){
+  saveFilterState();
   const grid = document.getElementById('grid');
   const t = translations[window.currentLang || 'en'];
   grid.innerHTML = `<div class="empty">${escapeHtml(t.loading || 'Loading listings…')}</div>`;
