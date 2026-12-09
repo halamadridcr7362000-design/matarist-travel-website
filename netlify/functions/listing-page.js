@@ -6,9 +6,17 @@
 // link, or a page refresh, since the redirect applies at every request.
 const { getAllListings, toPublicListing, isPubliclyVisible } = require("./_lib/accommodation-store");
 const { verifyToken } = require("./_lib/accommodation-security");
+const { slugify } = require("./accommodation-listings");
+const { DISTRICTS } = require("./_lib/istanbul-districts");
 
 const SITE = "https://mataristtravel.com";
 const WHATSAPP = "905451218167";
+
+// Maps a district's URL slug ("sisli") back to its real display name
+// ("Şişli") — built once from the fixed official district list, so every
+// district gets its own indexable /accommodation/:slug landing page (see
+// renderDistrictPage below) through the exact same route a listing uses.
+const DISTRICT_BY_SLUG = Object.fromEntries(DISTRICTS.map((d) => [slugify(d), d]));
 
 const LABELS = {
   en: { back: "All Roomist listings", rented: "Rented — currently unavailable", contact: "Ask about this room on WhatsApp", district: "District", type: "Room type", rent: "Monthly rent", deposit: "Deposit", bills: "Bills", furnishing: "Furnishing", gender: "Preference", transport: "Nearby transport", rules: "Rules", video: "Video", watchVideo: "Watch video", notFound: "This listing is no longer available.", gone: "This listing has been removed.", googleMaps: "Open in Google Maps", goodChoice: "Excellent choice! 🚀 Message us on WhatsApp to book it." },
@@ -178,6 +186,127 @@ function page404(lang, msg) {
 function page410(lang) {
   const t = LABELS[lang] || LABELS.en;
   return errorPage(lang, 410, t.gone);
+}
+
+// Hand-written intro copy for the districts with the most listings — real
+// sentences read better and rank better than a templated one. Every other
+// district still gets its own indexable page via the generic fallback
+// sentence in DISTRICT_PAGE_LABELS.intro below, just without a custom line.
+const DISTRICT_BLURB = {
+  en: {
+    "Şişli": "Şişli is one of Istanbul's most central and well-connected districts, close to Mecidiyeköy, Nişantaşı and major metro lines.",
+    "Avcılar": "Avcılar is a popular district for university students thanks to its proximity to Istanbul University – Avcılar Campus and the Metrobüs line.",
+    "Esenyurt": "Esenyurt is a fast-growing district popular with students and newcomers to Istanbul for its affordable rents and convenient location.",
+    "Fatih": "Fatih sits in the heart of historic Istanbul, with easy access to Aksaray, Zeytinburnu and several university campuses.",
+    "Bahçelievler": "Bahçelievler is a well-connected residential district on the European side, close to Şirinevler and the Metrobüs line.",
+    "Beylikdüzü": "Beylikdüzü is a quieter, affordable district on the western edge of the European side, popular with students and families alike.",
+  },
+  ar: {
+    "Şişli": "تعتبر شيشلي من أكثر مناطق إسطنبول مركزية وقربًا من المواصلات، بالقرب من مجيديكوي ونيشانتاشي وخطوط المترو الرئيسية.",
+    "Avcılar": "أفجلار منطقة مفضلة لدى طلاب الجامعات لقربها من جامعة إسطنبول - فرع أفجلار وخط المتروبوس.",
+    "Esenyurt": "إسنيورت من أسرع المناطق نموًا، ومفضلة لدى الطلاب والقادمين الجدد لإسطنبول بسبب أسعارها المناسبة وموقعها المتصل بالمواصلات.",
+    "Fatih": "تقع الفاتح في قلب إسطنبول التاريخية، بالقرب من أكسراي وزيتون بورنو وعدة حرم جامعي.",
+    "Bahçelievler": "باهتشلي إيفلر منطقة سكنية متصلة جيدًا بالمواصلات في الجانب الأوروبي، بالقرب من شيرين إيفلر وخط المتروبوس.",
+    "Beylikdüzü": "بيليك دوزو منطقة هادئة واقتصادية في الطرف الغربي من الجانب الأوروبي، مفضلة لدى الطلاب والعائلات.",
+  },
+};
+
+const DISTRICT_PAGE_LABELS = {
+  en: {
+    title: (d) => `Furnished Rooms for Rent in ${d}, Istanbul | Roomist by MATARIST`,
+    desc: (d) => `Browse furnished single, double and shared rooms for girls, boys and mixed in ${d}, Istanbul. Verified listings — contact Roomist directly on WhatsApp.`,
+    h1: (d) => `Rooms for Rent in ${d}, Istanbul`,
+    fallbackIntro: (d) => `Roomist lists verified furnished rooms in ${d} for students and young professionals — girls-only, boys-only and mixed options available.`,
+    listingsHeading: "Available Rooms",
+    noListings: (d) => `No rooms are currently listed in ${d} — message us on WhatsApp and we'll let you know as soon as one opens up, or browse all Istanbul listings below.`,
+    browseAll: "Browse all Istanbul listings",
+    whatsappCta: "Ask us on WhatsApp",
+    back: "← All Roomist listings",
+  },
+  ar: {
+    title: (d) => `غرف مفروشة للإيجار في ${d}، إسطنبول | Roomist by MATARIST`,
+    desc: (d) => `تصفح غرف مفردة ومزدوجة ومشتركة للبنات والأولاد والمختلط في ${d}، إسطنبول. إعلانات موثقة — تواصل مباشرة مع Roomist على واتساب.`,
+    h1: (d) => `غرف للإيجار في ${d}، إسطنبول`,
+    fallbackIntro: (d) => `يعرض Roomist غرفًا مفروشة موثقة في ${d} للطلاب والمهنيين الشباب — خيارات للبنات فقط، للأولاد فقط، ومختلط.`,
+    listingsHeading: "الغرف المتاحة",
+    noListings: (d) => `لا توجد غرف متاحة حاليًا في ${d} — راسلنا على واتساب وهنبلغك أول ما تتوفر غرفة، أو تصفح كل سكنات إسطنبول تحت.`,
+    browseAll: "تصفح كل سكنات إسطنبول",
+    whatsappCta: "اسألنا على واتساب",
+    back: "← كل إعلانات Roomist",
+  },
+  tr: {
+    title: (d) => `${d}, İstanbul'da Kiralık Eşyalı Odalar | Roomist by MATARIST`,
+    desc: (d) => `${d}, İstanbul'da kadın, erkek ve karma eşyalı tek/çift/paylaşımlı odaları inceleyin. Doğrulanmış ilanlar — WhatsApp'tan Roomist'e ulaşın.`,
+    h1: (d) => `${d}, İstanbul'da Kiralık Odalar`,
+    fallbackIntro: (d) => `Roomist, öğrenciler ve genç profesyoneller için ${d}'de doğrulanmış eşyalı odalar sunar — sadece kadın, sadece erkek ve karma seçenekler mevcuttur.`,
+    listingsHeading: "Mevcut Odalar",
+    noListings: (d) => `${d}'de şu anda listelenmiş oda yok — WhatsApp'tan yazın, bir oda açılır açılmaz haber verelim, ya da aşağıdan tüm İstanbul ilanlarına göz atın.`,
+    browseAll: "Tüm İstanbul ilanlarına göz at",
+    whatsappCta: "WhatsApp'tan sorun",
+    back: "← Tüm Roomist ilanları",
+  },
+};
+
+// Server-rendered district landing page — same purpose as renderListing
+// above (real content on the first response, not a JS-filled shell) but
+// for a whole district instead of one room, so "rooms in Şişli" has its
+// own indexable URL/title/meta instead of only existing as a filter state
+// on the single hub page. Routed through the same /accommodation/:slug
+// redirect as listings; the handler below tries DISTRICT_BY_SLUG first.
+function renderDistrictPage(district, lang, allListings) {
+  const t = DISTRICT_PAGE_LABELS[lang] || DISTRICT_PAGE_LABELS.en;
+  const slug = slugify(district);
+  const canonical = `${SITE}/accommodation/${slug}`;
+  const pub = allListings.filter((l) => isPubliclyVisible(l) && l.district === district).map(toPublicListing);
+  const blurb = (DISTRICT_BLURB[lang] && DISTRICT_BLURB[lang][district]) || t.fallbackIntro(district);
+  const cardsHtml = pub.length
+    ? `<div class="related-grid">${pub.map((p) => relatedCardHtml(p, lang)).join("")}</div>`
+    : `<p class="district-empty">${escapeHtml(t.noListings(district))}</p><p><a class="wa-btn" style="display:inline-flex" href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">${escapeHtml(t.whatsappCta)}</a></p>`;
+
+  return `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+${GA_SNIPPET}
+<title>${escapeHtml(t.title(district))}</title>
+<meta name="description" content="${escapeHtml(t.desc(district))}">
+<link rel="canonical" href="${canonical}">
+<meta property="og:title" content="${escapeHtml(t.title(district))}">
+<meta property="og:description" content="${escapeHtml(t.desc(district))}">
+<meta property="og:type" content="website">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#15121b;--surface:#241c30;--gold:#b8955e;--gold-light:#d4b480;--text:#f3ede4;--text-muted:#a99bb0;--border:#362c42}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);padding:0 5% 60px}
+[dir="rtl"] body{font-family:'Cairo','DM Sans',sans-serif}
+header{padding:20px 0;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);margin-bottom:28px}
+.logo{color:var(--gold);font-weight:700;letter-spacing:0.06em;text-decoration:none;text-transform:uppercase;font-size:1rem}
+header a.back{color:var(--text-muted);text-decoration:none;font-size:0.85rem}
+h1{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:14px;color:var(--text)}
+[dir="rtl"] h1{font-family:'Cairo',sans-serif}
+.intro{color:var(--text-muted);line-height:1.75;max-width:760px;margin-bottom:32px;font-size:1rem}
+h2{font-size:1.2rem;color:var(--gold);margin-bottom:16px}
+.related-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:36px}
+.related-card{display:block;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;transition:border-color 0.2s,transform 0.2s}
+.related-card:hover{border-color:var(--gold);transform:translateY(-2px)}
+.related-card img{width:100%;height:120px;object-fit:cover;display:block;background:var(--surface)}
+.related-card-noimg{width:100%;height:120px;display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--text-muted);font-size:1.4rem}
+.related-card-body{padding:10px 12px}
+.related-card-title{font-size:0.85rem;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.related-card-meta{font-size:0.72rem;color:var(--text-muted);margin-top:2px}
+.related-card-price{font-size:0.82rem;font-weight:700;color:var(--gold-light);margin-top:4px}
+.district-empty{color:var(--text-muted);margin-bottom:16px}
+.wa-btn{display:inline-flex;align-items:center;gap:10px;background:#25D366;color:#fff;padding:13px 26px;border-radius:10px;text-decoration:none;font-weight:700;font-size:0.9rem}
+.browse-all{display:inline-block;margin-top:8px;color:var(--gold-light);text-decoration:none;font-size:0.88rem;font-weight:600}
+</style>
+</head>
+<body>
+<header><a class="logo" href="/accommodation/">ROOMIST</a><a class="back" href="/accommodation/">${escapeHtml(t.back)}</a></header>
+<h1>${escapeHtml(t.h1(district))}</h1>
+<p class="intro">${escapeHtml(blurb)}</p>
+<h2>${escapeHtml(t.listingsHeading)}${pub.length ? ` (${pub.length})` : ""}</h2>
+${cardsHtml}
+<a class="browse-all" href="/accommodation/">${escapeHtml(t.browseAll)} →</a>
+</body></html>`;
 }
 
 function renderListing(listing, lang, previewToken, allListings) {
@@ -639,6 +768,12 @@ exports.handler = async function (event) {
   const listing = listings.find((l) => l.slug === slug);
 
   if (!listing) {
+    // Not a listing slug — try it as a district slug ("sisli" → "Şişli")
+    // before giving up, so /accommodation/:district gets its own real page.
+    const district = DISTRICT_BY_SLUG[slug];
+    if (district) {
+      return { statusCode: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...NO_STORE }, body: renderDistrictPage(district, lang, listings) };
+    }
     return { statusCode: 404, headers: { "Content-Type": "text/html; charset=utf-8", ...NO_STORE }, body: page404(lang) };
   }
 
