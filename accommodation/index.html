@@ -1034,7 +1034,7 @@ function renderGrid(){
       ? `<div class="dots">${photoUrls.map((_,i)=>`<span class="dot${i===0?' active':''}"></span>`).join('')}</div>`
       : '';
     const isRented = l.status === 'rented';
-    return `<a class="card reveal${isRented ? ' is-rented' : ''}" data-gender="${theme}" href="/accommodation/${l.slug}">
+    return `<a class="card reveal${isRented ? ' is-rented' : ''}" data-gender="${theme}" href="/accommodation/${l.slug}?lang=${lang}">
       <div class="accent-bar"></div>
       <div class="img-wrap"${photoUrls.length > 1 ? ' data-carousel' : ''}>
         ${genderBadge}
@@ -1067,9 +1067,10 @@ function renderMap(){
     markersLayer = L.layerGroup().addTo(map);
   }
   markersLayer.clearLayers();
+  const mapLang = window.currentLang || 'en';
   allListings.filter(l=>typeof l.lat==='number' && typeof l.lng==='number' && l.status!=='rented').forEach(l=>{
     const m = L.marker([l.lat,l.lng]).addTo(markersLayer);
-    m.bindPopup(`<a href="/accommodation/${l.slug}">${escapeHtml(l.title)}</a>`);
+    m.bindPopup(`<a href="/accommodation/${l.slug}?lang=${mapLang}">${escapeHtml(l.title)}</a>`);
   });
 }
 
@@ -1370,7 +1371,7 @@ function addCaptainResults(listings, lang){
     const src = photoKey ? `/.netlify/functions/accommodation-listings?photo=${encodeURIComponent(photoKey)}` : '';
     const theme = genderTheme(l.genderPolicy);
     const genderLabel = theme==='girls' ? (lang==='ar'?'بنات':'Girls') : theme==='boys' ? (lang==='ar'?'شباب':'Boys') : theme==='mixed' ? (lang==='ar'?'مكس':'Mixed') : '';
-    return `<a class="captain-card" href="/accommodation/${l.slug}" target="_blank" rel="noopener">
+    return `<a class="captain-card" href="/accommodation/${l.slug}?lang=${lang}" target="_blank" rel="noopener">
       <img src="${src}" onerror="this.style.visibility='hidden'" alt="">
       <div class="captain-card-body">
         <div class="captain-card-title">${escapeHtml(l.title||'')}</div>
