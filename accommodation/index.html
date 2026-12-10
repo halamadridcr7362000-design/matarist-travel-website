@@ -175,12 +175,16 @@ header nav a:hover{color:var(--gold-light)}
 
 /* ===== Filters ===== */
 .action-cards{max-width:1040px;margin:30px auto 0;position:relative;z-index:9;display:flex;gap:16px;flex-wrap:wrap;padding:0 20px}
-.action-card{flex:1;min-width:240px;background:var(--surface);border:2px solid var(--border);border-radius:var(--radius-lg);padding:26px 20px;text-align:center;text-decoration:none;color:var(--text);cursor:pointer;font-family:inherit;transition:transform 0.2s,border-color 0.2s,box-shadow 0.2s;display:block}
-.action-card:hover{transform:translateY(-3px);border-color:var(--gold);box-shadow:0 14px 30px rgba(0,0,0,0.3)}
-.action-card-icon{font-size:2.1rem;margin-bottom:10px}
-.action-card-title{font-family:'Cormorant Garamond',serif;font-size:1.35rem;font-weight:700;color:var(--gold-light);margin-bottom:6px}
-.action-card-sub{font-size:0.82rem;color:var(--text-muted);line-height:1.5;max-width:320px;margin:0 auto}
-@media (max-width:640px){.action-cards{flex-direction:column}}
+.action-card{flex:1;min-width:260px;height:230px;position:relative;border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border);text-decoration:none;color:var(--text);cursor:pointer;font-family:inherit;display:flex;align-items:flex-end;transition:transform 0.2s,box-shadow 0.2s;padding:0;background:var(--surface);width:auto}
+.action-card:hover{transform:translateY(-3px);box-shadow:0 16px 36px rgba(0,0,0,0.45)}
+.action-card-bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform 0.6s ease;z-index:0}
+.action-card:hover .action-card-bg{transform:scale(1.06)}
+.action-card::after{content:"";position:absolute;inset:0;background:linear-gradient(to top, rgba(10,8,14,0.95) 0%, rgba(10,8,14,0.62) 50%, rgba(10,8,14,0.18) 100%);z-index:1}
+.action-card-content{position:relative;z-index:2;padding:22px 24px}
+.action-card-icon{font-size:1.4rem;margin-bottom:8px}
+.action-card-title{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;color:var(--gold-light);margin-bottom:6px}
+.action-card-sub{font-size:0.82rem;color:#e4dcec;line-height:1.5;max-width:320px}
+@media (max-width:640px){.action-cards{flex-direction:column}.action-card{height:190px}}
 
 .filters{max-width:1040px;margin:36px auto 0;position:relative;z-index:10;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lift);padding:22px;display:flex;gap:12px;flex-wrap:wrap}
 .filters .field{flex:1;min-width:150px;display:flex;flex-direction:column;gap:6px}
@@ -507,14 +511,20 @@ footer a{color:var(--gold);text-decoration:none;font-weight:600}
 
 <div class="action-cards">
   <a href="/list-your-place.html" class="action-card">
-    <div class="action-card-icon">🏠</div>
-    <div class="action-card-title" data-i18n="act_owner_title">Rent Your Room</div>
-    <div class="action-card-sub" data-i18n="act_owner_sub">Own a room or apartment? List it free — our team reviews it and shows it to renters every day.</div>
+    <div class="action-card-bg" style="background-image:url('https://images.pexels.com/photos/8293654/pexels-photo-8293654.jpeg?auto=compress&cs=tinysrgb&w=900')"></div>
+    <div class="action-card-content">
+      <div class="action-card-icon">🔑</div>
+      <div class="action-card-title" data-i18n="act_owner_title">Rent Your Room</div>
+      <div class="action-card-sub" data-i18n="act_owner_sub">Own a room or apartment? List it free — our team reviews it and shows it to renters every day.</div>
+    </div>
   </a>
   <button type="button" class="action-card" onclick="openSubscribeModal()">
-    <div class="action-card-icon">🔍</div>
-    <div class="action-card-title" data-i18n="act_seeker_title">Looking for a Room?</div>
-    <div class="action-card-sub" data-i18n="act_seeker_sub">Tell us what you need — district, budget, who it's for — and we'll message you the moment it's available.</div>
+    <div class="action-card-bg" style="background-image:url('https://images.pexels.com/photos/4044808/pexels-photo-4044808.jpeg?auto=compress&cs=tinysrgb&w=900')"></div>
+    <div class="action-card-content">
+      <div class="action-card-icon">🔍</div>
+      <div class="action-card-title" data-i18n="act_seeker_title">Looking for a Room?</div>
+      <div class="action-card-sub" data-i18n="act_seeker_sub">Tell us what you need — district, budget, who it's for — and we'll message you the moment it's available.</div>
+    </div>
   </button>
 </div>
 
