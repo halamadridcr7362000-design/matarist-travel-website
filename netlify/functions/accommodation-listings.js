@@ -133,21 +133,26 @@ async function handleGet(event) {
 
   const session = requireSession(event);
 
-  // Lets admin-listings.html auto-fill the map pin from a pasted Google
-  // Maps link instead of clicking the map by hand. Only handles the common
-  // case where the coordinates ride along on an HTTP redirect (confirmed
-  // live: most maps.app.goo.gl links 302 straight to a URL containing
-  // !3d<lat>!4d<lng> or @<lat>,<lng>). Some short links only resolve to a
-  // place ID with no coordinates anywhere in the redirect chain — those
-  // need the Places API (a paid, separately-configured dependency) to
-  // resolve, so this intentionally reports "not resolved" for them rather
-  // than guessing; the admin still places the pin by hand in that case.
+  // Lets admin-listings.html AND the public list-your-place.html form
+  // auto-fill the map pin from a pasted Google Maps link instead of
+  // clicking the map by hand. Deliberately left open to anonymous callers
+  // (same trust model as handleOwnerSubmit below) — it never reads or
+  // writes any stored data, it only follows redirects on a host that's
+  // already allow-listed to googleMaps.com, goo.gl etc. (see
+  // ALLOWED_MAPS_HOSTS / resolveGoogleMapsLink above) and reports back
+  // whatever lat/lng rides along in the URL, so there's nothing here for
+  // an anonymous caller to abuse beyond a few bounded outbound fetches.
+  // Only handles the common case where the coordinates ride along on an
+  // HTTP redirect (confirmed live: most maps.app.goo.gl links 302 straight
+  // to a URL containing !3d<lat>!4d<lng> or @<lat>,<lng>). Some short
+  // links only resolve to a place ID with no coordinates anywhere in the
+  // redirect chain — those need the Places API (a paid, separately-
+  // configured dependency) to resolve, so this intentionally reports
+  // "not resolved" for them rather than guessing; the visitor still
+  // places the pin by hand in that case.
   if (qs.action === "resolveMapLink") {
-    if (!session) {
-      return { statusCode: 401, headers: jsonHeaders(), body: JSON.stringify({ error: "Unauthorized" }) };
-    }
-    if (!qs.url) {
-      return { statusCode: 400, headers: jsonHeaders(), body: JSON.stringify({ error: "Missing url" }) };
+    if (!qs.url || qs.url.length > 500) {
+      return { statusCode: 400, headers: jsonHeaders(), body: JSON.stringify({ error: "Missing or invalid url" }) };
     }
     const coords = await resolveGoogleMapsLink(qs.url);
     return { statusCode: 200, headers: jsonHeaders(), body: JSON.stringify(coords ? { resolved: true, ...coords } : { resolved: false }) };
