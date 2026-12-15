@@ -178,7 +178,33 @@ async function handlePost(event) {
             note: body.note || "",
           });
           tx.updatedAt = Date.now();
+          // Fully settled — the due-date reminder no longer applies.
+          if (kind === "payments") {
+            const collected = tx.payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+            if (collected >= (parseFloat(tx.commissionAgreed) || 0)) {
+              tx.nextDueDate = "";
+              tx.nextDueNote = "";
+            }
+          }
         }
+        updated = tx;
+        return transactions;
+      });
+      return { statusCode: 200, headers, body: JSON.stringify({ transaction: withDerived(updated) }) };
+    }
+
+    // Sets (or clears, with an empty dueDate) the next payment due date for
+    // the remaining outstanding commission — surfaced as a reminder banner
+    // by the admin dashboard starting 2 days before the date.
+    if (action === "setDueDate") {
+      let updated;
+      await updateTransactions((transactions) => {
+        const idx = transactions.findIndex((t) => t.order_ref === body.order_ref);
+        if (idx === -1) throw new Error("Transaction not found");
+        const tx = transactions[idx];
+        tx.nextDueDate = body.dueDate || "";
+        tx.nextDueNote = body.dueNote || "";
+        tx.updatedAt = Date.now();
         updated = tx;
         return transactions;
       });

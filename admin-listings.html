@@ -76,6 +76,14 @@ tr.clickable:hover td{background:var(--surface2)}
 .photo-thumb.dragging{opacity:0.35;cursor:grabbing}
 .photo-thumb.drag-over{box-shadow:inset 0 0 0 2px var(--gold,#b8955e);transform:scale(1.03)}
 .photo-row-hint{font-size:0.76rem;color:var(--text-muted);margin:-6px 0 8px}
+.due-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface2);border:1px solid var(--border);border-left:4px solid var(--gold);border-radius:8px;padding:10px 14px;margin-bottom:8px;flex-wrap:wrap}
+.due-card.overdue{border-left-color:var(--red)}
+.due-card.today{border-left-color:var(--red)}
+.due-card .due-main{display:flex;flex-direction:column;gap:2px}
+.due-card .due-label{font-weight:700;font-size:0.84rem}
+.due-card.overdue .due-label,.due-card.today .due-label{color:var(--red)}
+.due-card .due-sub{font-size:0.78rem;color:var(--text-muted)}
+.due-reminders-head{font-size:0.9rem;font-weight:700;margin:4px 0 8px;display:flex;align-items:center;gap:6px}
 .toast{position:fixed;bottom:20px;left:20px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 18px;font-size:0.88rem;z-index:9999;opacity:0;transform:translateY(10px);transition:all 0.3s}
 .toast.show{opacity:1;transform:translateY(0)}
 .toast.success{border-color:var(--green)}
@@ -106,7 +114,7 @@ tr.clickable:hover td{background:var(--surface2)}
   <div class="sidebar">
     <div class="sidebar-logo"><b>MATARIST</b><div>Accommodation Admin</div></div>
     <div class="nav-item active" data-page="listings" onclick="showPage('listings')"><i class="fa-solid fa-house"></i> Listings <span class="nav-count" id="pending-count" style="display:none">0</span></div>
-    <div class="nav-item" data-page="transactions" onclick="showPage('transactions')"><i class="fa-solid fa-sack-dollar"></i> Transactions</div>
+    <div class="nav-item" data-page="transactions" onclick="showPage('transactions')"><i class="fa-solid fa-sack-dollar"></i> Transactions <span class="nav-count" id="due-count" style="display:none">0</span></div>
     <div class="nav-item" data-page="subscribers" onclick="showPage('subscribers')"><i class="fa-solid fa-address-book"></i> Subscribers <span class="nav-count" id="subscribers-count" style="display:none">0</span></div>
     <div class="sidebar-footer">
       <button class="logout-btn" onclick="doLogout()">Log out</button>
@@ -168,6 +176,7 @@ tr.clickable:hover td{background:var(--surface2)}
         <h2>Accommodation Transactions</h2>
         <button class="btn" onclick="openTransactionForm()">+ New transaction</button>
       </div>
+      <div id="due-reminders"></div>
       <table>
         <thead><tr><th>Ref</th><th>Client</th><th>Listing</th><th>Collected</th><th>Outstanding</th><th>Realized profit</th><th>Status</th></tr></thead>
         <tbody id="tx-tbody"><tr><td colspan="7">Loading…</td></tr></tbody>
@@ -1336,6 +1345,7 @@ async function loadTransactions(){
   const data = await res.json();
   txCache = data.transactions || [];
   renderTxTable();
+  renderDueReminders();
 }
 
 function renderTxTable(){
@@ -1373,6 +1383,14 @@ function openTxDetail(ref){
       <input id="pay-note" placeholder="Note" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
       <button class="btn small" onclick="recordPayment('${ref}','commission')">Record payment</button>
     </div>
+    ${t.commissionOutstanding>0 ? `
+    <h4>Next payment due date <span style="font-weight:400;font-size:0.76rem;color:var(--text-muted)">(reminds you starting 2 days before)</span></h4>
+    <div style="display:flex;gap:8px;margin-bottom:16px;align-items:center">
+      <input type="date" id="due-date" value="${t.nextDueDate||''}" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
+      <input id="due-note" placeholder="Note (optional)" value="${escapeHtml(t.nextDueNote||'')}" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
+      <button class="btn small" onclick="setDueDate('${ref}')">Set</button>
+      ${t.nextDueDate?`<button class="btn small secondary" onclick="clearDueDate('${ref}')">Clear</button>`:''}
+    </div>` : ''}
     <h4>Landlord share payouts</h4>
     <ul class="payment-list">${(t.landlordSharePayments||[]).map(p=>`<li><span>${p.date} — ${p.note||''}</span><span>${p.amount.toLocaleString()} TRY</span></li>`).join('') || '<li>None yet</li>'}</ul>
     <div style="display:flex;gap:8px;margin-bottom:16px">
@@ -1404,6 +1422,76 @@ async function recordPayment(ref, kind){
   const data = await res.json();
   if(res.ok){ await loadTransactions(); openTxDetail(ref); showToast('Payment recorded','success'); }
   else showToast(data.error,'error');
+}
+
+async function setDueDate(ref){
+  const dueDate = document.getElementById('due-date').value;
+  if(!dueDate){ showToast('Pick a date first', 'error'); return; }
+  const dueNote = document.getElementById('due-note').value;
+  const res = await fetch(TX_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({action:'setDueDate',order_ref:ref,dueDate,dueNote})});
+  if(res.ok){ await loadTransactions(); openTxDetail(ref); showToast('Reminder set','success'); }
+  else showToast('Could not set reminder','error');
+}
+
+async function clearDueDate(ref){
+  const res = await fetch(TX_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({action:'setDueDate',order_ref:ref,dueDate:'',dueNote:''})});
+  if(res.ok){ await loadTransactions(); openTxDetail(ref); showToast('Reminder cleared','success'); }
+}
+
+// Days until a "YYYY-MM-DD" due date, counting whole calendar days so a
+// same-day reminder reads "Due today" regardless of the time of day.
+function daysUntil(dateStr){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const due = new Date(dateStr+'T00:00:00');
+  return Math.round((due-today)/86400000);
+}
+
+function dueLabel(days){
+  if(days<0) return {text:`Overdue by ${-days} day${-days===1?'':'s'}`, cls:'overdue'};
+  if(days===0) return {text:'Due today', cls:'today'};
+  if(days===1) return {text:'Due tomorrow', cls:'today'};
+  return {text:`Due in ${days} days`, cls:''};
+}
+
+function dueReminderMessage(t, days){
+  const dueText = days<=0 ? 'today' : days===1 ? 'tomorrow' : `on ${t.nextDueDate}`;
+  return `Hi ${t.clientName}! Just a friendly reminder — the remaining ${t.commissionOutstanding.toLocaleString()} TRY is due ${dueText}. Thank you! 🙏`;
+}
+
+// Surfaces any active transaction whose next-due-date reminder has entered
+// its 2-day window (today, tomorrow, or overdue) — both as cards on the
+// Transactions page and as a sidebar badge count, since the admin may not
+// open that page every day.
+function dueReminders(){
+  return txCache
+    .filter(t=>t.status!=='cancelled' && t.nextDueDate && t.commissionOutstanding>0)
+    .map(t=>({t, days: daysUntil(t.nextDueDate)}))
+    .filter(x=>x.days<=2)
+    .sort((a,b)=>a.days-b.days);
+}
+
+function renderDueReminders(){
+  const reminders = dueReminders();
+  const el = document.getElementById('due-reminders');
+  if(el){
+    el.innerHTML = !reminders.length ? '' : `<div class="due-reminders-head">🔔 Payment reminders</div>` +
+      reminders.map(({t,days})=>{
+        const {text,cls} = dueLabel(days);
+        const phone = (t.clientPhone||'').replace(/[^\d]/g,'');
+        return `<div class="due-card ${cls}">
+          <div class="due-main">
+            <span class="due-label">${text} — ${escapeHtml(t.clientName)} (${t.order_ref})</span>
+            <span class="due-sub">${t.commissionOutstanding.toLocaleString()} TRY outstanding${t.nextDueNote?' — '+escapeHtml(t.nextDueNote):''}</span>
+          </div>
+          ${phone?`<a class="btn small" target="_blank" href="https://wa.me/${phone}?text=${encodeURIComponent(dueReminderMessage(t,days))}"><i class="fa-brands fa-whatsapp"></i> Remind client</a>`:''}
+        </div>`;
+      }).join('');
+  }
+  const badge = document.getElementById('due-count');
+  if(badge){
+    badge.style.display = reminders.length ? 'inline-block' : 'none';
+    badge.textContent = reminders.length;
+  }
 }
 
 async function addExpense(ref){
