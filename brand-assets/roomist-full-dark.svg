@@ -1,0 +1,9 @@
+<svg width="480" height="420" viewBox="0 0 480 420" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="480" height="420" fill="#15121b"/>
+  <g transform="translate(140,-10)">
+    <path d="M96.0,62.0 L115.0,80.0 L115.0,90.0 L109.0,98.0 L127.0,126.0 L123.0,126.0 L105.0,98.0 L82.0,99.0 L82.0,126.0 L79.0,126.0 L79.0,86.0 L75.0,83.0 L95.0,63.0 Z M97.0,67.0 L111.0,81.0 L110.0,91.0 L106.0,94.0 L83.0,94.0 L83.0,81.0 L96.0,68.0 Z" fill="#b8955e" fill-rule="evenodd"/>
+  </g>
+  <text x="240" y="240" text-anchor="middle" font-family="'Cormorant Garamond',Georgia,serif" font-weight="700" font-size="58" letter-spacing="3" fill="#d4b480">ROOMIST</text>
+  <line x1="195" y1="265" x2="285" y2="265" stroke="#362c42" stroke-width="1"/>
+  <text x="240" y="295" text-anchor="middle" font-family="'Cormorant Garamond',Georgia,serif" font-weight="600" font-style="italic" font-size="24" fill="#e4dcec">Your Room in Istanbul</text>
+</svg>
