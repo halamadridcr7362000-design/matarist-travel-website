@@ -233,6 +233,15 @@ html[lang="ar"] .side-card-title{font-family:'Cairo',sans-serif;font-weight:700}
 .filters .field.action{flex:0 0 auto;justify-content:flex-end}
 .filters button{background:var(--gold);border:none;color:#1a1420;font-weight:700;font-size:0.88rem;padding:11px 26px;border-radius:var(--radius-sm);cursor:pointer;transition:background 0.2s,transform 0.2s;white-space:nowrap}
 .filters button:hover{background:var(--gold-light);transform:translateY(-1px)}
+.multiselect{position:relative}
+.multiselect-trigger{width:100%;text-align:start;background:var(--surface-2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:11px 13px;font-family:inherit;font-size:0.88rem;cursor:pointer;transition:border-color 0.2s,background 0.2s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.multiselect-trigger:hover,.multiselect-trigger:focus{border-color:var(--gold);background:var(--surface-3);outline:none}
+.multiselect-panel{display:none;position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:220px;max-height:260px;overflow-y:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-lift);padding:8px;z-index:40}
+.multiselect-panel.open{display:block}
+.multiselect-option{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:0.85rem;color:var(--text)}
+.multiselect-option:hover{background:var(--surface-3)}
+.multiselect-option input{accent-color:var(--gold);cursor:pointer}
+.multiselect-clear{border-bottom:1px solid var(--border);margin-bottom:4px;padding-bottom:9px;color:var(--text-faint);font-weight:600}
 #listings-section,#grid{scroll-margin-top:90px}
 
 /* ===== Content ===== */
@@ -597,26 +606,24 @@ footer a{color:var(--gold);text-decoration:none;font-weight:600}
 <div class="filters">
   <div class="field">
     <label data-i18n="f_district_label">District</label>
-    <select id="f-district"><option value="" data-i18n="f_all_districts">All districts</option></select>
+    <div class="multiselect" id="f-district-multiselect">
+      <button type="button" class="multiselect-trigger" id="f-district-trigger" onclick="toggleDistrictDropdown(event)" data-i18n="f_all_districts">All districts</button>
+      <div class="multiselect-panel" id="f-district-panel"></div>
+    </div>
   </div>
   <div class="field">
     <label data-i18n="f_gender_label">For</label>
-    <select id="f-gender">
-      <option value="" data-i18n="f_all_genders">Everyone</option>
-      <option value="girls" data-i18n="girls_badge">Women Only</option>
-      <option value="boys" data-i18n="boys_badge">Men Only</option>
-      <option value="mixed" data-i18n="mixed_badge">Mixed</option>
-    </select>
+    <div class="multiselect" id="f-gender-multiselect">
+      <button type="button" class="multiselect-trigger" id="f-gender-trigger" onclick="toggleStaticDropdown('gender',event)" data-i18n="f_all_genders">Everyone</button>
+      <div class="multiselect-panel" id="f-gender-panel"></div>
+    </div>
   </div>
   <div class="field">
     <label data-i18n="f_type_label">Room type</label>
-    <select id="f-type">
-      <option value="" data-i18n="f_all_types">All room types</option>
-      <option value="single" data-i18n="type_single">Single room</option>
-      <option value="double" data-i18n="type_double">Double room</option>
-      <option value="shared" data-i18n="type_shared">Shared room</option>
-      <option value="apartment" data-i18n="type_apartment">Entire apartment</option>
-    </select>
+    <div class="multiselect" id="f-type-multiselect">
+      <button type="button" class="multiselect-trigger" id="f-type-trigger" onclick="toggleStaticDropdown('type',event)" data-i18n="f_all_types">All room types</button>
+      <div class="multiselect-panel" id="f-type-panel"></div>
+    </div>
   </div>
   <div class="field">
     <label data-i18n="f_price_label">Max price</label>
@@ -829,9 +836,9 @@ footer a{color:var(--gold);text-decoration:none;font-weight:600}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const translations = {
-  en:{brand:"Roomist",brand_slogan:"Find Your Room, Find Your Place",back_home:"← Back to MATARIST",list_place_nav:"List your place",subscribe_nav:"Get notified",sub_title:"Get notified about new rooms",sub_sub:"Sign up once — we'll reach out on WhatsApp whenever a new room goes up.",sub_name_label:"Name",sub_whatsapp_label:"WhatsApp number *",sub_district_label:"Preferred district (optional)",sub_gender_label:"For (optional)",sub_type_label:"Room type (optional)",sub_maxprice_label:"Max budget (optional, TRY)",sub_any:"Any",sub_submit:"Sign me up",sub_success:"You're signed up! We'll message you on WhatsApp.",sub_error:"Please enter a valid WhatsApp number.",act_owner_title:"Rent Your Room",act_owner_sub:"Own a room or apartment? List it free — our team reviews it and shows it to renters every day.",act_seeker_title:"Looking for a Room?",act_seeker_sub:"Tell us what you need — district, budget, who it's for — and we'll message you the moment it's available.",side_heading:"Browse by Side of the City",side_sub:"Istanbul is split by the Bosphorus — pick a side to find your room faster.",side_asian_title:"Asian Side",side_asian_sub:"Kadıköy, Üsküdar, Ataşehir & more",side_european_title:"European Side",side_european_sub:"Şişli, Beşiktaş, Fatih & more",eyebrow:"Boutique Stays in Istanbul",hero_title:"Rooms & Apartments in Istanbul",hero_sub:"Browse available rooms, shared accommodation and apartments — organized by district. Contact us directly on WhatsApp.",stat_listings:"Listings Available",stat_districts:"Districts",lifestyle_heading:"Shared Living, Done Right",lifestyle_sub:"Clean, friendly rooms where students and young professionals share a home — not just a roof.",f_district_label:"District",f_gender_label:"For",f_all_genders:"Everyone",f_type_label:"Room type",f_price_label:"Max price",f_all_districts:"All districts",f_all_types:"All room types",type_single:"Single room",type_double:"Double room",type_shared:"Shared room",type_apartment:"Entire apartment",f_max_price:"Max price (TRY)",f_search:"Search",listings_heading:"Available Listings",loading:"Loading listings…",no_results:"No listings match your search.",rented:"Rented",per_month:"/month",girls_badge:"Women Only",boys_badge:"Men Only",mixed_badge:"Mixed",currently_rented:"Currently Rented",result_count:"{n} listings",owner_cta_heading:"Own a room or apartment?",owner_cta_sub:"List it with MATARIST — reviewed by our team, then published to students and tenants browsing every day.",owner_cta_btn:"List your place",services_heading:"More MATARIST Services",svc_flight:"Flights",svc_visa:"Visa",svc_hotel:"Hotels",svc_cargo:"Cargo & Shipping",svc_transfer:"Airport Transfers",svc_package:"Travel Packages",svc_umrah:"Umrah Packages",map_gmaps_link:"Open in Google Maps",tp_eyebrow:"MATARIST Transfers",tp_heading:"Need a Ride in Istanbul?",tp_sub:"Private car and driver — airport transfers, point-to-point rides, or a full city tour.",tp_airport_title:"Airport Transfer",tp_pp_title:"Point-to-Point",tp_tour_title:"City Tour",tp_cta:"Book on WhatsApp"},
-  ar:{brand:"Roomist",brand_slogan:"دور على أوضتك، لاقي مكانك",back_home:"← رجوع إلى ماتاريست",list_place_nav:"أضف عقارك",subscribe_nav:"سجل عندنا",sub_title:"سجل عشان توصلك كل سكن جديد",sub_sub:"سجل مرة واحدة، وهنتواصل معاك على واتساب أول ما ننزل سكن جديد.",sub_name_label:"الاسم",sub_whatsapp_label:"رقم الواتساب *",sub_district_label:"المنطقة المفضلة (اختياري)",sub_gender_label:"لـ (اختياري)",sub_type_label:"نوع الغرفة (اختياري)",sub_maxprice_label:"أقصى ميزانية (اختياري، ليرة)",sub_any:"أي حاجة",sub_submit:"سجلني",sub_success:"تم التسجيل! هنتواصل معاك على واتساب.",sub_error:"من فضلك اكتب رقم واتساب صحيح.",act_owner_title:"عندك غرفة للإيجار؟",act_owner_sub:"عندك غرفة أو شقة؟ أضفها مجانًا — فريقنا يراجعها وبعدين تتعرض على المستأجرين يوميًا.",act_seeker_title:"بتدور على سكن؟",act_seeker_sub:"قول لنا طلبك — المنطقة، الميزانية، لمين — وهنبعتلك على واتساب أول ما يتوفر.",side_heading:"تصفح حسب جانب المدينة",side_sub:"إسطنبول مقسومة بالبوسفور لجانبين — اختار الجانب اللي يناسبك عشان تلاقي سكنك بسرعة.",side_asian_title:"الجانب الآسيوي",side_asian_sub:"قاضي كوي، أسكودار، أتاشهير وغيرهم",side_european_title:"الجانب الأوروبي",side_european_sub:"شيشلي، بشيكتاش، فاتح وغيرهم",eyebrow:"إقامة راقية في إسطنبول",hero_title:"غرف وشقق للإيجار في إسطنبول",hero_sub:"تصفح الغرف والشقق المتاحة — مصنفة حسب المنطقة. تواصل معنا مباشرة عبر واتساب.",stat_listings:"سكن متاح",stat_districts:"منطقة",lifestyle_heading:"سكن مشترك بطريقة صحيحة",lifestyle_sub:"غرف نظيفة وودية يشارك فيها الطلاب والمهنيون الشباب بيتاً حقيقياً، مش مجرد سقف.",f_district_label:"المنطقة",f_gender_label:"لـ",f_all_genders:"للجميع",f_type_label:"نوع الغرفة",f_price_label:"أقصى سعر",f_all_districts:"كل المناطق",f_all_types:"كل أنواع الغرف",type_single:"غرفة مفردة",type_double:"غرفة مزدوجة",type_shared:"غرفة مشتركة",type_apartment:"شقة كاملة",f_max_price:"أقصى سعر (ليرة)",f_search:"بحث",listings_heading:"السكنات المتاحة",loading:"جاري تحميل السكنات…",no_results:"لا توجد سكنات مطابقة.",rented:"مؤجرة",per_month:"/شهرياً",girls_badge:"للسيدات فقط",boys_badge:"للرجال فقط",mixed_badge:"مختلط",currently_rented:"مؤجرة حالياً",result_count:"{n} سكن متاح",owner_cta_heading:"عندك غرفة أو شقة للإيجار؟",owner_cta_sub:"أضفها مع ماتاريست — فريقنا يراجعها وبعدين تتنشر للطلاب والمستأجرين اللي بيتصفحوا يومياً.",owner_cta_btn:"أضف عقارك",services_heading:"خدمات ماتاريست الأخرى",svc_flight:"حجز طيران",svc_visa:"تأشيرات",svc_hotel:"حجز فنادق",svc_cargo:"شحن وكارجو",svc_transfer:"توصيل من/إلى المطار",svc_package:"باقات سياحية",svc_umrah:"باقات عمرة",map_gmaps_link:"افتح في خرائط جوجل",tp_eyebrow:"خدمة توصيل ماتاريست",tp_heading:"محتاج مشوار في إسطنبول؟",tp_sub:"عربية وسواق خاص — توصيل مطار، أو من مكان لمكان، أو جولة سياحية كاملة في إسطنبول.",tp_airport_title:"توصيل المطار",tp_pp_title:"من مكان لمكان",tp_tour_title:"جولة سياحية",tp_cta:"احجز على واتساب"},
-  tr:{brand:"Roomist",brand_slogan:"Odanı Bul, Yerini Bul",back_home:"← MATARIST'e dön",list_place_nav:"İlanını ver",subscribe_nav:"Bildirim al",sub_title:"Yeni odalardan haberdar olun",sub_sub:"Bir kez kaydolun — yeni bir oda eklendiğinde WhatsApp'tan size ulaşalım.",sub_name_label:"Ad",sub_whatsapp_label:"WhatsApp numarası *",sub_district_label:"Tercih edilen semt (opsiyonel)",sub_gender_label:"Kimin için (opsiyonel)",sub_type_label:"Oda tipi (opsiyonel)",sub_maxprice_label:"Maks. bütçe (opsiyonel, TRY)",sub_any:"Fark etmez",sub_submit:"Kaydol",sub_success:"Kaydınız alındı! Sizi WhatsApp'tan arayacağız.",sub_error:"Lütfen geçerli bir WhatsApp numarası girin.",act_owner_title:"Odanızı Kiraya Verin",act_owner_sub:"Odanız veya daireniz mi var? Ücretsiz ilan verin — ekibimiz inceler ve her gün kiracılara gösterir.",act_seeker_title:"Oda mı Arıyorsunuz?",act_seeker_sub:"İhtiyacınızı söyleyin — semt, bütçe, kimin için — uygun olduğu anda WhatsApp'tan haber verelim.",side_heading:"Şehrin Yakasına Göre Keşfedin",side_sub:"İstanbul Boğaz ile ikiye ayrılır — size uygun yakayı seçin, odanızı daha hızlı bulun.",side_asian_title:"Anadolu Yakası",side_asian_sub:"Kadıköy, Üsküdar, Ataşehir ve daha fazlası",side_european_title:"Avrupa Yakası",side_european_sub:"Şişli, Beşiktaş, Fatih ve daha fazlası",eyebrow:"İstanbul'da Butik Konaklama",hero_title:"İstanbul'da Oda ve Daireler",hero_sub:"Mevcut odaları ve daireleri semte göre inceleyin. Bizimle doğrudan WhatsApp'tan iletişime geçin.",stat_listings:"Mevcut İlan",stat_districts:"Semt",lifestyle_heading:"Paylaşılan Yaşam, Doğru Şekilde",lifestyle_sub:"Öğrencilerin ve genç profesyonellerin sadece bir çatıyı değil, gerçek bir evi paylaştığı temiz, samimi odalar.",f_district_label:"Semt",f_gender_label:"Kimin için",f_all_genders:"Herkes",f_type_label:"Oda tipi",f_price_label:"Maks. fiyat",f_all_districts:"Tüm semtler",f_all_types:"Tüm oda tipleri",type_single:"Tek kişilik oda",type_double:"Çift kişilik oda",type_shared:"Paylaşımlı oda",type_apartment:"Müstakil daire",f_max_price:"Maks. fiyat (TRY)",f_search:"Ara",listings_heading:"Mevcut İlanlar",loading:"İlanlar yükleniyor…",no_results:"Aramanızla eşleşen ilan yok.",rented:"Kiralandı",per_month:"/ay",girls_badge:"Sadece Kadın",boys_badge:"Sadece Erkek",mixed_badge:"Karma",currently_rented:"Şu anda kiralandı",result_count:"{n} ilan",owner_cta_heading:"Odanız veya daireniz mi var?",owner_cta_sub:"MATARIST ile ilan verin — ekibimiz inceler, ardından her gün göz atan öğrenci ve kiracılara yayınlanır.",owner_cta_btn:"İlanını ver",services_heading:"Diğer MATARIST Hizmetleri",svc_flight:"Uçak Bileti",svc_visa:"Vize",svc_hotel:"Otel Rezervasyonu",svc_cargo:"Kargo ve Nakliye",svc_transfer:"Havalimanı Transferi",svc_package:"Seyahat Paketleri",svc_umrah:"Umre Paketleri",map_gmaps_link:"Google Haritalar'da aç",tp_eyebrow:"MATARIST Transfer",tp_heading:"İstanbul'da bir araca mı ihtiyacınız var?",tp_sub:"Özel araç ve şoför — havalimanı transferi, noktadan noktaya ulaşım veya tam gün şehir turu.",tp_airport_title:"Havalimanı Transferi",tp_pp_title:"Noktadan Noktaya",tp_tour_title:"Şehir Turu",tp_cta:"WhatsApp'tan rezervasyon yap"}
+  en:{brand:"Roomist",brand_slogan:"Find Your Room, Find Your Place",back_home:"← Back to MATARIST",list_place_nav:"List your place",subscribe_nav:"Get notified",sub_title:"Get notified about new rooms",sub_sub:"Sign up once — we'll reach out on WhatsApp whenever a new room goes up.",sub_name_label:"Name",sub_whatsapp_label:"WhatsApp number *",sub_district_label:"Preferred district (optional)",sub_gender_label:"For (optional)",sub_type_label:"Room type (optional)",sub_maxprice_label:"Max budget (optional, TRY)",sub_any:"Any",sub_submit:"Sign me up",sub_success:"You're signed up! We'll message you on WhatsApp.",sub_error:"Please enter a valid WhatsApp number.",act_owner_title:"Rent Your Room",act_owner_sub:"Own a room or apartment? List it free — our team reviews it and shows it to renters every day.",act_seeker_title:"Looking for a Room?",act_seeker_sub:"Tell us what you need — district, budget, who it's for — and we'll message you the moment it's available.",side_heading:"Browse by Side of the City",side_sub:"Istanbul is split by the Bosphorus — pick a side to find your room faster.",side_asian_title:"Asian Side",side_asian_sub:"Kadıköy, Üsküdar, Ataşehir & more",side_european_title:"European Side",side_european_sub:"Şişli, Beşiktaş, Fatih & more",eyebrow:"Boutique Stays in Istanbul",hero_title:"Rooms & Apartments in Istanbul",hero_sub:"Browse available rooms, shared accommodation and apartments — organized by district. Contact us directly on WhatsApp.",stat_listings:"Listings Available",stat_districts:"Districts",lifestyle_heading:"Shared Living, Done Right",lifestyle_sub:"Clean, friendly rooms where students and young professionals share a home — not just a roof.",f_district_label:"District",f_gender_label:"For",f_all_genders:"Everyone",f_type_label:"Room type",f_price_label:"Max price",f_all_districts:"All districts",f_all_types:"All room types",type_single:"Single room",type_double:"Double room",type_shared:"Shared room",type_apartment:"Entire apartment",f_max_price:"Max price (TRY)",f_search:"Search",f_districts_selected:"{n} districts selected",f_options_selected:"{n} selected",listings_heading:"Available Listings",loading:"Loading listings…",no_results:"No listings match your search.",rented:"Rented",per_month:"/month",girls_badge:"Women Only",boys_badge:"Men Only",mixed_badge:"Mixed",currently_rented:"Currently Rented",result_count:"{n} listings",owner_cta_heading:"Own a room or apartment?",owner_cta_sub:"List it with MATARIST — reviewed by our team, then published to students and tenants browsing every day.",owner_cta_btn:"List your place",services_heading:"More MATARIST Services",svc_flight:"Flights",svc_visa:"Visa",svc_hotel:"Hotels",svc_cargo:"Cargo & Shipping",svc_transfer:"Airport Transfers",svc_package:"Travel Packages",svc_umrah:"Umrah Packages",map_gmaps_link:"Open in Google Maps",tp_eyebrow:"MATARIST Transfers",tp_heading:"Need a Ride in Istanbul?",tp_sub:"Private car and driver — airport transfers, point-to-point rides, or a full city tour.",tp_airport_title:"Airport Transfer",tp_pp_title:"Point-to-Point",tp_tour_title:"City Tour",tp_cta:"Book on WhatsApp"},
+  ar:{brand:"Roomist",brand_slogan:"دور على أوضتك، لاقي مكانك",back_home:"← رجوع إلى ماتاريست",list_place_nav:"أضف عقارك",subscribe_nav:"سجل عندنا",sub_title:"سجل عشان توصلك كل سكن جديد",sub_sub:"سجل مرة واحدة، وهنتواصل معاك على واتساب أول ما ننزل سكن جديد.",sub_name_label:"الاسم",sub_whatsapp_label:"رقم الواتساب *",sub_district_label:"المنطقة المفضلة (اختياري)",sub_gender_label:"لـ (اختياري)",sub_type_label:"نوع الغرفة (اختياري)",sub_maxprice_label:"أقصى ميزانية (اختياري، ليرة)",sub_any:"أي حاجة",sub_submit:"سجلني",sub_success:"تم التسجيل! هنتواصل معاك على واتساب.",sub_error:"من فضلك اكتب رقم واتساب صحيح.",act_owner_title:"عندك غرفة للإيجار؟",act_owner_sub:"عندك غرفة أو شقة؟ أضفها مجانًا — فريقنا يراجعها وبعدين تتعرض على المستأجرين يوميًا.",act_seeker_title:"بتدور على سكن؟",act_seeker_sub:"قول لنا طلبك — المنطقة، الميزانية، لمين — وهنبعتلك على واتساب أول ما يتوفر.",side_heading:"تصفح حسب جانب المدينة",side_sub:"إسطنبول مقسومة بالبوسفور لجانبين — اختار الجانب اللي يناسبك عشان تلاقي سكنك بسرعة.",side_asian_title:"الجانب الآسيوي",side_asian_sub:"قاضي كوي، أسكودار، أتاشهير وغيرهم",side_european_title:"الجانب الأوروبي",side_european_sub:"شيشلي، بشيكتاش، فاتح وغيرهم",eyebrow:"إقامة راقية في إسطنبول",hero_title:"غرف وشقق للإيجار في إسطنبول",hero_sub:"تصفح الغرف والشقق المتاحة — مصنفة حسب المنطقة. تواصل معنا مباشرة عبر واتساب.",stat_listings:"سكن متاح",stat_districts:"منطقة",lifestyle_heading:"سكن مشترك بطريقة صحيحة",lifestyle_sub:"غرف نظيفة وودية يشارك فيها الطلاب والمهنيون الشباب بيتاً حقيقياً، مش مجرد سقف.",f_district_label:"المنطقة",f_gender_label:"لـ",f_all_genders:"للجميع",f_type_label:"نوع الغرفة",f_price_label:"أقصى سعر",f_all_districts:"كل المناطق",f_all_types:"كل أنواع الغرف",type_single:"غرفة مفردة",type_double:"غرفة مزدوجة",type_shared:"غرفة مشتركة",type_apartment:"شقة كاملة",f_max_price:"أقصى سعر (ليرة)",f_search:"بحث",f_districts_selected:"{n} منطقة مختارة",f_options_selected:"{n} مختار",listings_heading:"السكنات المتاحة",loading:"جاري تحميل السكنات…",no_results:"لا توجد سكنات مطابقة.",rented:"مؤجرة",per_month:"/شهرياً",girls_badge:"للسيدات فقط",boys_badge:"للرجال فقط",mixed_badge:"مختلط",currently_rented:"مؤجرة حالياً",result_count:"{n} سكن متاح",owner_cta_heading:"عندك غرفة أو شقة للإيجار؟",owner_cta_sub:"أضفها مع ماتاريست — فريقنا يراجعها وبعدين تتنشر للطلاب والمستأجرين اللي بيتصفحوا يومياً.",owner_cta_btn:"أضف عقارك",services_heading:"خدمات ماتاريست الأخرى",svc_flight:"حجز طيران",svc_visa:"تأشيرات",svc_hotel:"حجز فنادق",svc_cargo:"شحن وكارجو",svc_transfer:"توصيل من/إلى المطار",svc_package:"باقات سياحية",svc_umrah:"باقات عمرة",map_gmaps_link:"افتح في خرائط جوجل",tp_eyebrow:"خدمة توصيل ماتاريست",tp_heading:"محتاج مشوار في إسطنبول؟",tp_sub:"عربية وسواق خاص — توصيل مطار، أو من مكان لمكان، أو جولة سياحية كاملة في إسطنبول.",tp_airport_title:"توصيل المطار",tp_pp_title:"من مكان لمكان",tp_tour_title:"جولة سياحية",tp_cta:"احجز على واتساب"},
+  tr:{brand:"Roomist",brand_slogan:"Odanı Bul, Yerini Bul",back_home:"← MATARIST'e dön",list_place_nav:"İlanını ver",subscribe_nav:"Bildirim al",sub_title:"Yeni odalardan haberdar olun",sub_sub:"Bir kez kaydolun — yeni bir oda eklendiğinde WhatsApp'tan size ulaşalım.",sub_name_label:"Ad",sub_whatsapp_label:"WhatsApp numarası *",sub_district_label:"Tercih edilen semt (opsiyonel)",sub_gender_label:"Kimin için (opsiyonel)",sub_type_label:"Oda tipi (opsiyonel)",sub_maxprice_label:"Maks. bütçe (opsiyonel, TRY)",sub_any:"Fark etmez",sub_submit:"Kaydol",sub_success:"Kaydınız alındı! Sizi WhatsApp'tan arayacağız.",sub_error:"Lütfen geçerli bir WhatsApp numarası girin.",act_owner_title:"Odanızı Kiraya Verin",act_owner_sub:"Odanız veya daireniz mi var? Ücretsiz ilan verin — ekibimiz inceler ve her gün kiracılara gösterir.",act_seeker_title:"Oda mı Arıyorsunuz?",act_seeker_sub:"İhtiyacınızı söyleyin — semt, bütçe, kimin için — uygun olduğu anda WhatsApp'tan haber verelim.",side_heading:"Şehrin Yakasına Göre Keşfedin",side_sub:"İstanbul Boğaz ile ikiye ayrılır — size uygun yakayı seçin, odanızı daha hızlı bulun.",side_asian_title:"Anadolu Yakası",side_asian_sub:"Kadıköy, Üsküdar, Ataşehir ve daha fazlası",side_european_title:"Avrupa Yakası",side_european_sub:"Şişli, Beşiktaş, Fatih ve daha fazlası",eyebrow:"İstanbul'da Butik Konaklama",hero_title:"İstanbul'da Oda ve Daireler",hero_sub:"Mevcut odaları ve daireleri semte göre inceleyin. Bizimle doğrudan WhatsApp'tan iletişime geçin.",stat_listings:"Mevcut İlan",stat_districts:"Semt",lifestyle_heading:"Paylaşılan Yaşam, Doğru Şekilde",lifestyle_sub:"Öğrencilerin ve genç profesyonellerin sadece bir çatıyı değil, gerçek bir evi paylaştığı temiz, samimi odalar.",f_district_label:"Semt",f_gender_label:"Kimin için",f_all_genders:"Herkes",f_type_label:"Oda tipi",f_price_label:"Maks. fiyat",f_all_districts:"Tüm semtler",f_all_types:"Tüm oda tipleri",type_single:"Tek kişilik oda",type_double:"Çift kişilik oda",type_shared:"Paylaşımlı oda",type_apartment:"Müstakil daire",f_max_price:"Maks. fiyat (TRY)",f_search:"Ara",f_districts_selected:"{n} semt seçildi",f_options_selected:"{n} seçildi",listings_heading:"Mevcut İlanlar",loading:"İlanlar yükleniyor…",no_results:"Aramanızla eşleşen ilan yok.",rented:"Kiralandı",per_month:"/ay",girls_badge:"Sadece Kadın",boys_badge:"Sadece Erkek",mixed_badge:"Karma",currently_rented:"Şu anda kiralandı",result_count:"{n} ilan",owner_cta_heading:"Odanız veya daireniz mi var?",owner_cta_sub:"MATARIST ile ilan verin — ekibimiz inceler, ardından her gün göz atan öğrenci ve kiracılara yayınlanır.",owner_cta_btn:"İlanını ver",services_heading:"Diğer MATARIST Hizmetleri",svc_flight:"Uçak Bileti",svc_visa:"Vize",svc_hotel:"Otel Rezervasyonu",svc_cargo:"Kargo ve Nakliye",svc_transfer:"Havalimanı Transferi",svc_package:"Seyahat Paketleri",svc_umrah:"Umre Paketleri",map_gmaps_link:"Google Haritalar'da aç",tp_eyebrow:"MATARIST Transfer",tp_heading:"İstanbul'da bir araca mı ihtiyacınız var?",tp_sub:"Özel araç ve şoför — havalimanı transferi, noktadan noktaya ulaşım veya tam gün şehir turu.",tp_airport_title:"Havalimanı Transferi",tp_pp_title:"Noktadan Noktaya",tp_tour_title:"Şehir Turu",tp_cta:"WhatsApp'tan rezervasyon yap"}
 };
 function setLang(lang){
   localStorage.setItem('acc_lang', lang);
@@ -841,12 +848,16 @@ function setLang(lang){
   document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ const k=el.getAttribute('data-i18n-ph'); if(translations[lang][k]) el.placeholder = translations[lang][k]; });
   document.querySelectorAll('.lang-row button').forEach(b=>b.classList.toggle('active', b.dataset.lang===lang));
   window.currentLang = lang;
+  populateDistricts(); // re-translate the "All districts" option + trigger label, keeping the current selection
+  populateStaticMultiselect('gender');
+  populateStaticMultiselect('type');
   renderGrid();
 }
 
 let allListings = [];
 let map, markersLayer;
 let currentSide = null; // 'asian' | 'european' | null
+let selectedDistricts = new Set(); // multi-select district filter (empty = all districts)
 
 // Mirrors the Asian-side/European-side split of Istanbul's 39 official
 // districts in netlify/functions/_lib/istanbul-districts.js — kept here as
@@ -899,25 +910,46 @@ const FILTERS_STORAGE_KEY = 'acc_filters';
 function saveFilterState(){
   try{
     sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({
-      district: document.getElementById('f-district').value,
-      gender: document.getElementById('f-gender').value,
-      type: document.getElementById('f-type').value,
+      districts: [...selectedDistricts],
+      genders: [...STATIC_MULTISELECTS.gender.selected],
+      types: [...STATIC_MULTISELECTS.type.selected],
       maxPrice: document.getElementById('f-max-price').value,
       side: currentSide,
     }));
   }catch(e){}
 }
 
-// Must run after populateDistricts() has filled in the district <option>s —
-// otherwise the saved district value wouldn't match any option yet and the
-// select would silently stay on "All districts".
+// Must run after populateDistricts() has filled in the district checkboxes —
+// otherwise the saved districts wouldn't match any checkbox yet and the
+// panel would silently stay on "All districts".
 function restoreFilterState(){
   let saved;
   try{ saved = JSON.parse(sessionStorage.getItem(FILTERS_STORAGE_KEY) || 'null'); }catch(e){ saved = null; }
   if(!saved) return;
-  if(saved.district) document.getElementById('f-district').value = saved.district;
-  if(saved.gender) document.getElementById('f-gender').value = saved.gender;
-  if(saved.type) document.getElementById('f-type').value = saved.type;
+  if(Array.isArray(saved.districts) && saved.districts.length){
+    selectedDistricts = new Set(saved.districts);
+  } else if(saved.district){ // backward-compat with the old single-select storage format
+    selectedDistricts = new Set([saved.district]);
+  }
+  syncDistrictCheckboxes();
+  updateDistrictTriggerLabel();
+
+  if(Array.isArray(saved.genders) && saved.genders.length){
+    STATIC_MULTISELECTS.gender.selected = new Set(saved.genders);
+  } else if(saved.gender){ // backward-compat with the old single-select storage format
+    STATIC_MULTISELECTS.gender.selected = new Set([saved.gender]);
+  }
+  syncStaticCheckboxes('gender');
+  updateStaticTriggerLabel('gender');
+
+  if(Array.isArray(saved.types) && saved.types.length){
+    STATIC_MULTISELECTS.type.selected = new Set(saved.types);
+  } else if(saved.type){
+    STATIC_MULTISELECTS.type.selected = new Set([saved.type]);
+  }
+  syncStaticCheckboxes('type');
+  updateStaticTriggerLabel('type');
+
   if(saved.maxPrice) document.getElementById('f-max-price').value = saved.maxPrice;
   if(saved.side){
     currentSide = saved.side;
@@ -937,16 +969,172 @@ function updateHeroStats(){
 
 function populateDistricts(){
   const districts = [...new Set(allListings.map(l=>l.district).filter(Boolean))].sort();
-  ['f-district','sub-district'].forEach(id=>{
-    const sel = document.getElementById(id);
-    if(!sel) return;
+
+  // sub-district (the subscribe form) stays a plain single-choice select
+  const subSel = document.getElementById('sub-district');
+  if(subSel){
+    while(subSel.options.length > 1) subSel.remove(1); // drop any previously-added options first (this runs again on language switch)
     districts.forEach(d=>{
       const opt = document.createElement('option');
       opt.value = d; opt.textContent = d;
-      sel.appendChild(opt);
+      subSel.appendChild(opt);
     });
+  }
+
+  // f-district is the multi-select search filter
+  const panel = document.getElementById('f-district-panel');
+  if(panel){
+    const t = translations[window.currentLang || 'en'];
+    panel.innerHTML = '';
+    const clearOpt = document.createElement('div');
+    clearOpt.className = 'multiselect-option multiselect-clear';
+    clearOpt.textContent = t.f_all_districts || 'All districts';
+    clearOpt.onclick = () => {
+      selectedDistricts.clear();
+      syncDistrictCheckboxes();
+      updateDistrictTriggerLabel();
+    };
+    panel.appendChild(clearOpt);
+    districts.forEach(d=>{
+      const label = document.createElement('label');
+      label.className = 'multiselect-option';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.value = d;
+      cb.checked = selectedDistricts.has(d);
+      cb.addEventListener('change', (e)=>{
+        if(e.target.checked) selectedDistricts.add(d); else selectedDistricts.delete(d);
+        updateDistrictTriggerLabel();
+      });
+      const span = document.createElement('span');
+      span.textContent = d;
+      label.appendChild(cb);
+      label.appendChild(span);
+      panel.appendChild(label);
+    });
+    updateDistrictTriggerLabel();
+  }
+}
+
+function syncDistrictCheckboxes(){
+  const panel = document.getElementById('f-district-panel');
+  if(!panel) return;
+  panel.querySelectorAll('input[type=checkbox]').forEach(cb=>{
+    cb.checked = selectedDistricts.has(cb.value);
   });
 }
+
+function updateDistrictTriggerLabel(){
+  const trigger = document.getElementById('f-district-trigger');
+  if(!trigger) return;
+  const t = translations[window.currentLang || 'en'];
+  if(selectedDistricts.size === 0){
+    trigger.textContent = t.f_all_districts || 'All districts';
+  } else if(selectedDistricts.size === 1){
+    trigger.textContent = [...selectedDistricts][0];
+  } else {
+    trigger.textContent = (t.f_districts_selected || '{n} districts selected').replace('{n}', selectedDistricts.size);
+  }
+}
+
+function toggleDistrictDropdown(e){
+  if(e) e.stopPropagation();
+  document.getElementById('f-district-panel').classList.toggle('open');
+}
+
+// Static (fixed-option) multi-select filters: "For" (gender) and "Room type".
+// Same checkbox-dropdown pattern as the district filter above, but the option
+// list is fixed instead of derived from the loaded listings.
+const STATIC_MULTISELECTS = {
+  gender: {
+    selected: new Set(),
+    options: [
+      {value:'girls', key:'girls_badge'},
+      {value:'boys', key:'boys_badge'},
+      {value:'mixed', key:'mixed_badge'},
+    ],
+    allKey: 'f_all_genders',
+  },
+  type: {
+    selected: new Set(),
+    options: [
+      {value:'single', key:'type_single'},
+      {value:'double', key:'type_double'},
+      {value:'shared', key:'type_shared'},
+      {value:'apartment', key:'type_apartment'},
+    ],
+    allKey: 'f_all_types',
+  },
+};
+
+function populateStaticMultiselect(name){
+  const cfg = STATIC_MULTISELECTS[name];
+  const panel = document.getElementById(`f-${name}-panel`);
+  if(!panel) return;
+  const t = translations[window.currentLang || 'en'];
+  panel.innerHTML = '';
+  const clearOpt = document.createElement('div');
+  clearOpt.className = 'multiselect-option multiselect-clear';
+  clearOpt.textContent = t[cfg.allKey];
+  clearOpt.onclick = () => {
+    cfg.selected.clear();
+    syncStaticCheckboxes(name);
+    updateStaticTriggerLabel(name);
+  };
+  panel.appendChild(clearOpt);
+  cfg.options.forEach(opt=>{
+    const label = document.createElement('label');
+    label.className = 'multiselect-option';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.value = opt.value;
+    cb.checked = cfg.selected.has(opt.value);
+    cb.addEventListener('change', (e)=>{
+      if(e.target.checked) cfg.selected.add(opt.value); else cfg.selected.delete(opt.value);
+      updateStaticTriggerLabel(name);
+    });
+    const span = document.createElement('span');
+    span.textContent = t[opt.key] || opt.value;
+    label.appendChild(cb);
+    label.appendChild(span);
+    panel.appendChild(label);
+  });
+  updateStaticTriggerLabel(name);
+}
+
+function syncStaticCheckboxes(name){
+  const panel = document.getElementById(`f-${name}-panel`);
+  if(!panel) return;
+  const cfg = STATIC_MULTISELECTS[name];
+  panel.querySelectorAll('input[type=checkbox]').forEach(cb=>{
+    cb.checked = cfg.selected.has(cb.value);
+  });
+}
+
+function updateStaticTriggerLabel(name){
+  const cfg = STATIC_MULTISELECTS[name];
+  const trigger = document.getElementById(`f-${name}-trigger`);
+  if(!trigger) return;
+  const t = translations[window.currentLang || 'en'];
+  if(cfg.selected.size === 0){
+    trigger.textContent = t[cfg.allKey];
+  } else if(cfg.selected.size === 1){
+    const opt = cfg.options.find(o=>o.value === [...cfg.selected][0]);
+    trigger.textContent = (opt && t[opt.key]) || [...cfg.selected][0];
+  } else {
+    trigger.textContent = (t.f_options_selected || '{n} selected').replace('{n}', cfg.selected.size);
+  }
+}
+
+function toggleStaticDropdown(name, e){
+  if(e) e.stopPropagation();
+  document.getElementById(`f-${name}-panel`).classList.toggle('open');
+}
+
+// Close any open filter dropdown when clicking outside of it.
+document.addEventListener('click', (e)=>{
+  document.querySelectorAll('.multiselect').forEach(ms=>{
+    if(!ms.contains(e.target)) ms.querySelector('.multiselect-panel')?.classList.remove('open');
+  });
+});
 
 /* ---------------- Subscribe (sign up for updates) ---------------- */
 function openSubscribeModal(){
@@ -993,15 +1181,14 @@ async function submitSubscribe(e){
 }
 
 function filteredListings(){
-  const district = document.getElementById('f-district').value;
-  const type = document.getElementById('f-type').value;
-  const gender = document.getElementById('f-gender').value;
+  const types = STATIC_MULTISELECTS.type.selected;
+  const genders = STATIC_MULTISELECTS.gender.selected;
   const maxPrice = parseFloat(document.getElementById('f-max-price').value) || Infinity;
   return allListings.filter(l=>{
-    if(district && l.district !== district) return false;
+    if(selectedDistricts.size && !selectedDistricts.has(l.district)) return false;
     if(currentSide && districtSide(l.district) !== currentSide) return false;
-    if(type && l.roomType !== type) return false;
-    if(gender && genderTheme(l.genderPolicy) !== gender) return false;
+    if(types.size && !types.has(l.roomType)) return false;
+    if(genders.size && !genders.has(genderTheme(l.genderPolicy))) return false;
     if(l.monthlyRent > maxPrice) return false;
     return true;
   }).sort((a,b)=>(a.status==='rented')-(b.status==='rented')); // available rooms first, rented ones sink to the end
