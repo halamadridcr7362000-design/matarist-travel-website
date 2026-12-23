@@ -178,8 +178,8 @@ tr.clickable:hover td{background:var(--surface2)}
       </div>
       <div id="due-reminders"></div>
       <table>
-        <thead><tr><th>Ref</th><th>Client</th><th>Listing</th><th>Collected</th><th>Outstanding</th><th>Realized profit</th><th>Status</th></tr></thead>
-        <tbody id="tx-tbody"><tr><td colspan="7">Loading…</td></tr></tbody>
+        <thead><tr><th>Ref</th><th>Date</th><th>Client</th><th>Listing</th><th>Collected</th><th>Outstanding</th><th>Realized profit</th><th>Status</th></tr></thead>
+        <tbody id="tx-tbody"><tr><td colspan="8">Loading…</td></tr></tbody>
       </table>
     </div>
 
@@ -314,6 +314,7 @@ tr.clickable:hover td{background:var(--surface2)}
       </div>
       <div class="form-row"><label>Listing</label><select id="tf-listing"></select></div>
       <div class="form-grid">
+        <div class="form-row"><label>Date (backdate if entering late)</label><input id="tf-date" type="date"></div>
         <div class="form-row"><label>Client name</label><input id="tf-client"></div>
         <div class="form-row"><label>Client phone</label><input id="tf-phone"></div>
         <div class="form-row"><label>Monthly rent (reference, not revenue)</label><input id="tf-rent" type="number"></div>
@@ -1281,6 +1282,7 @@ function updateExpectedCommission(){
 
 function openTransactionForm(){
   window.manualCommission = false;
+  document.getElementById('tf-date').value = new Date().toISOString().slice(0,10);
   document.getElementById('tf-client').value='';
   document.getElementById('tf-phone').value='';
   document.getElementById('tf-pct').value=50;
@@ -1302,6 +1304,7 @@ async function createTransaction(){
     action:'create',
     listingId: sel.value,
     listingSlug: opt ? opt.dataset.slug : '',
+    createdAt: document.getElementById('tf-date').value,
     clientName: document.getElementById('tf-client').value,
     clientPhone: document.getElementById('tf-phone').value,
     monthlyRent: parseFloat(document.getElementById('tf-rent').value)||0,
@@ -1350,10 +1353,11 @@ async function loadTransactions(){
 
 function renderTxTable(){
   const tbody = document.getElementById('tx-tbody');
-  if(!txCache.length){ tbody.innerHTML='<tr><td colspan="7">No transactions yet.</td></tr>'; return; }
+  if(!txCache.length){ tbody.innerHTML='<tr><td colspan="8">No transactions yet.</td></tr>'; return; }
   tbody.innerHTML = txCache.map(t=>`
     <tr class="clickable" onclick="openTxDetail('${t.order_ref}')">
       <td>${t.order_ref}</td>
+      <td>${t.createdAt ? new Date(t.createdAt).toLocaleDateString() : ''}</td>
       <td>${escapeHtml(t.clientName)}</td>
       <td>${escapeHtml(t.listingSlug)}</td>
       <td>${t.commissionCollected.toLocaleString()} TRY</td>
@@ -1368,6 +1372,11 @@ function openTxDetail(ref){
   if(!t) return;
   document.getElementById('txd-title').textContent = t.order_ref + ' — ' + t.clientName;
   document.getElementById('txd-body').innerHTML = `
+    <div style="display:flex;gap:8px;margin-bottom:16px;align-items:center">
+      <label style="font-size:0.82rem;color:var(--text-muted)">Transaction date</label>
+      <input type="date" id="txd-date" value="${t.createdAt ? new Date(t.createdAt).toISOString().slice(0,10) : ''}" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
+      <button class="btn small" onclick="setTransactionDate('${ref}')">Save date</button>
+    </div>
     <div class="detail-grid">
       <div class="detail-card"><label>Commission agreed</label><span>${t.commissionAgreed.toLocaleString()} TRY</span></div>
       <div class="detail-card"><label>Collected</label><span>${t.commissionCollected.toLocaleString()} TRY</span></div>
@@ -1436,6 +1445,18 @@ async function setDueDate(ref){
 async function clearDueDate(ref){
   const res = await fetch(TX_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({action:'setDueDate',order_ref:ref,dueDate:'',dueNote:''})});
   if(res.ok){ await loadTransactions(); openTxDetail(ref); showToast('Reminder cleared','success'); }
+}
+
+// Corrects the recorded date on a transaction that was typed in a few days
+// after it actually happened, so the admin can keep entries filed under the
+// day they really belong to instead of the day they got around to logging it.
+async function setTransactionDate(ref){
+  const createdAt = document.getElementById('txd-date').value;
+  if(!createdAt){ showToast('Pick a date first', 'error'); return; }
+  const res = await fetch(TX_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({action:'update',order_ref:ref,createdAt})});
+  const data = await res.json();
+  if(res.ok){ await loadTransactions(); openTxDetail(ref); showToast('Date updated','success'); }
+  else showToast(data.error,'error');
 }
 
 // Days until a "YYYY-MM-DD" due date, counting whole calendar days so a

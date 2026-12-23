@@ -101,6 +101,10 @@ async function handlePost(event) {
         const commissionAgreed =
           method === "fixed" ? parseFloat(body.commissionAgreed) || 0 : Math.round((monthlyRent * percentage) / 100);
         const now = Date.now();
+        // Lets the admin backdate a transaction entered a few days late so it
+        // lands on the day it actually happened, not the day it was typed in.
+        const requestedDate = body.createdAt ? Date.parse(body.createdAt) : NaN;
+        const createdAt = isNaN(requestedDate) ? now : requestedDate;
         created = {
           order_ref,
           listingId: body.listingId || "",
@@ -117,7 +121,7 @@ async function handlePost(event) {
           landlordSharePayments: [],
           expenses: [],
           notes: body.notes || "",
-          createdAt: now,
+          createdAt,
           updatedAt: now,
         };
         return [...transactions, created];
@@ -136,6 +140,12 @@ async function handlePost(event) {
         ];
         for (const f of editable) {
           if (body[f] !== undefined) transactions[idx][f] = body[f];
+        }
+        // Lets the admin correct the recorded date for a transaction that was
+        // typed in a few days after it actually happened.
+        if (body.createdAt !== undefined) {
+          const parsed = Date.parse(body.createdAt);
+          if (!isNaN(parsed)) transactions[idx].createdAt = parsed;
         }
         transactions[idx].updatedAt = Date.now();
         updated = transactions[idx];
