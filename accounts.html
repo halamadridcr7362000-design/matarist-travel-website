@@ -65,6 +65,9 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-h
 .table-title{font-size:0.95rem;font-weight:700}
 .export-btn{display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text-muted);cursor:pointer;font-family:'Cairo',sans-serif;font-size:0.82rem;transition:all 0.2s}
 .export-btn:hover{border-color:var(--green);color:var(--green)}
+.row-export-btn{padding:4px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text-muted);cursor:pointer;font-family:'Cairo',sans-serif;font-size:0.72rem;white-space:nowrap;transition:all 0.2s}
+.row-export-btn:hover{border-color:var(--green);color:var(--green)}
+.row-export-btn:disabled{opacity:0.5;cursor:default}
 .acc-table{width:100%;border-collapse:collapse}
 .acc-table th{padding:10px 16px;text-align:right;font-size:0.75rem;color:var(--text-muted);font-weight:600;border-bottom:1px solid var(--border);background:var(--surface2)}
 .acc-table td{padding:10px 16px;font-size:0.85rem;border-bottom:1px solid var(--border);vertical-align:middle}
@@ -574,16 +577,20 @@ function renderTransactions(){
   const statusMap={'جديد':'🔵','جاري العمل':'🟡','تم إرسال العرض':'🟣','تم التأكيد':'🟢','ملغي':'🔴'};
   const sorted = [...filtered].sort((a,b)=>b.id-a.id);
 
-  wrap.innerHTML = '<table class="acc-table"><thead><tr><th>رقم الطلب</th><th>تاريخ التأكيد</th><th>العميل</th><th>الخدمة</th><th>سعر الخدمة</th><th>الربح</th><th>السعر النهائي</th><th>الحالة</th></tr></thead><tbody>'+
+  wrap.innerHTML = '<table class="acc-table"><thead><tr><th>رقم الطلب</th><th>تاريخ التأكيد</th><th>العميل</th><th>الخدمة</th><th>سعر الخدمة</th><th>الربح</th><th>السعر النهائي</th><th>الحالة</th><th></th></tr></thead><tbody>'+
     sorted.map(o=>{
       const base=parseFloat(o.base_price||0);
       const final=parseFloat(o.final_price||0);
       const profit=calcProfit(o);
       const isConfirmed=o.status==='تم التأكيد';
       const confirmDate = o.confirmed_at ? new Date(o.confirmed_at).toLocaleDateString('ar-EG') : (o.confirmed_at_display||o.date||'—');
-      return '<tr style="'+(isConfirmed?'':'opacity:0.6')+'"><td style="color:var(--gold);font-weight:700;font-size:0.8rem">'+(o.order_ref||'—')+'</td><td style="color:var(--text-muted);font-size:0.8rem">'+confirmDate+'</td><td><strong>'+(o.name||'—')+'</strong></td><td>'+(typeLabels[o.type]||o.type)+'</td><td style="color:var(--text-muted)">'+(base?formatAmount(base):'—')+'</td><td class="profit-cell">'+(isConfirmed&&profit>0?formatAmount(profit):'—')+'</td><td>'+(final?formatAmount(final):'—')+'</td><td>'+(statusMap[o.status]||'⚪')+' '+(o.status||'—')+'</td></tr>';
+      // Manual per-row export, independent of the "جديد فقط"/"كل المؤكدة"
+      // bulk buttons and their silent id-based dedup — lets the admin
+      // resend a single order on demand if a bulk export missed it.
+      const exportBtn = isConfirmed ? '<button class="row-export-btn" onclick="exportSingleOrder(\''+(o.order_ref||'')+'\', this)">تصدير</button>' : '';
+      return '<tr style="'+(isConfirmed?'':'opacity:0.6')+'"><td style="color:var(--gold);font-weight:700;font-size:0.8rem">'+(o.order_ref||'—')+'</td><td style="color:var(--text-muted);font-size:0.8rem">'+confirmDate+'</td><td><strong>'+(o.name||'—')+'</strong></td><td>'+(typeLabels[o.type]||o.type)+'</td><td style="color:var(--text-muted)">'+(base?formatAmount(base):'—')+'</td><td class="profit-cell">'+(isConfirmed&&profit>0?formatAmount(profit):'—')+'</td><td>'+(final?formatAmount(final):'—')+'</td><td>'+(statusMap[o.status]||'⚪')+' '+(o.status||'—')+'</td><td>'+exportBtn+'</td></tr>';
     }).join('')+
-    '</tbody><tfoot><tr><td colspan="5" style="text-align:right;color:var(--text-muted);font-size:0.85rem">إجمالي المؤكدة: '+confirmedFiltered.length+' طلب</td><td class="profit-cell">'+(totalProfit>0?formatAmount(totalProfit):'—')+'</td><td style="color:var(--gold);font-weight:900">'+(totalRevenue>0?formatAmount(totalRevenue):'—')+'</td><td></td></tr></tfoot></table>';
+    '</tbody><tfoot><tr><td colspan="5" style="text-align:right;color:var(--text-muted);font-size:0.85rem">إجمالي المؤكدة: '+confirmedFiltered.length+' طلب</td><td class="profit-cell">'+(totalProfit>0?formatAmount(totalProfit):'—')+'</td><td style="color:var(--gold);font-weight:900">'+(totalRevenue>0?formatAmount(totalRevenue):'—')+'</td><td></td><td></td></tr></tfoot></table>';
 }
 
 // ── Google Sheets ──
@@ -602,6 +609,28 @@ async function sendToSheet(order){
     await fetch(SHEETS_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:SHEET_NAMES[order.type]||'الكل',row:buildRow(order)})});
     return true;
   } catch(e){ return false; }
+}
+
+// Manual, single-row export — independent of "جديد فقط" / "كل المؤكدة".
+// Those two track what's "already sent" by id in localStorage, but the
+// request to the Sheets script is sent with mode:'no-cors', so the browser
+// can never actually tell whether Google received and wrote the row — a
+// network-level send is marked "exported" either way. If that write silently
+// failed for one order, the bulk buttons will keep skipping it forever. This
+// lets the admin resend that one row on demand without touching the others.
+async function exportSingleOrder(ref, btnEl){
+  const order = getCombinedOrders().find(o=>String(o.order_ref)===String(ref));
+  if(!order){ showToast('تعذر إيجاد الطلب', 'error'); return; }
+  if(btnEl){ btnEl.disabled = true; btnEl.textContent = '...جاري'; }
+  const ok = await sendToSheet(order);
+  if(btnEl){ btnEl.disabled = false; btnEl.textContent = 'تصدير'; }
+  if(ok){
+    let exported = JSON.parse(localStorage.getItem('matarist_exported_ids')||'[]');
+    if(!exported.includes(String(order.id))){ exported.push(String(order.id)); localStorage.setItem('matarist_exported_ids', JSON.stringify(exported)); }
+    showToast('✅ تم إرسال '+(order.order_ref||'الطلب')+' لـ Google Sheets — تأكد إنه ظهر في الشيت','success');
+  } else {
+    showToast('⚠️ فشل الإرسال، حاول تاني','error');
+  }
 }
 
 async function exportCSV(){

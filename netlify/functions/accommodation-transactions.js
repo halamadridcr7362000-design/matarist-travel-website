@@ -18,6 +18,23 @@ const headers = {
   "Content-Type": "application/json",
 };
 
+// A "backdate" date input only carries a calendar day (no time), and
+// Date.parse("YYYY-MM-DD") always lands on midnight — so every transaction
+// entered on the same day collapsed onto the exact same createdAt value.
+// That broke anything that orders by createdAt (the accounts.html sort,
+// and its id-based "already exported to Sheets" tracking): with tied ids,
+// which record ends up "first" stops reflecting the order they were
+// actually entered in. Keeping the real time-of-day (from referenceTime,
+// or now) while only swapping in the chosen day fixes that, since same-day
+// entries still get distinct, correctly-ordered timestamps.
+function mergeDateWithTimeOfDay(dateStr, referenceTime) {
+  const parsedDay = new Date(`${dateStr}T00:00:00`);
+  if (isNaN(parsedDay.getTime())) return NaN;
+  const ref = new Date(referenceTime);
+  parsedDay.setHours(ref.getHours(), ref.getMinutes(), ref.getSeconds(), ref.getMilliseconds());
+  return parsedDay.getTime();
+}
+
 function nextOrderRef(transactions) {
   const nums = transactions
     .map((t) => (t.order_ref || "").match(/^ACC-(\d+)$/))
@@ -103,7 +120,10 @@ async function handlePost(event) {
         const now = Date.now();
         // Lets the admin backdate a transaction entered a few days late so it
         // lands on the day it actually happened, not the day it was typed in.
-        const requestedDate = body.createdAt ? Date.parse(body.createdAt) : NaN;
+        // Keeps the actual time-of-day so two transactions entered the same
+        // day still sort in the order they were really created (see
+        // mergeDateWithTimeOfDay above).
+        const requestedDate = body.createdAt ? mergeDateWithTimeOfDay(body.createdAt, now) : NaN;
         const createdAt = isNaN(requestedDate) ? now : requestedDate;
         created = {
           order_ref,
@@ -142,9 +162,11 @@ async function handlePost(event) {
           if (body[f] !== undefined) transactions[idx][f] = body[f];
         }
         // Lets the admin correct the recorded date for a transaction that was
-        // typed in a few days after it actually happened.
+        // typed in a few days after it actually happened. Keeps the existing
+        // time-of-day (not "now") so this only moves the record to a
+        // different day without disturbing its order among same-day records.
         if (body.createdAt !== undefined) {
-          const parsed = Date.parse(body.createdAt);
+          const parsed = mergeDateWithTimeOfDay(body.createdAt, transactions[idx].createdAt || Date.now());
           if (!isNaN(parsed)) transactions[idx].createdAt = parsed;
         }
         transactions[idx].updatedAt = Date.now();
