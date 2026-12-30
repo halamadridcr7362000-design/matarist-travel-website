@@ -264,9 +264,14 @@ html[lang="ar"] .side-card-title{font-family:'Cairo',sans-serif;font-weight:700}
 .multiselect-trigger:hover,.multiselect-trigger:focus{border-color:var(--gold);background:var(--surface-3);outline:none}
 .multiselect-panel{display:none;position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:220px;max-height:260px;overflow-y:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:var(--shadow-lift);padding:8px;z-index:40}
 .multiselect-panel.open{display:block}
-.multiselect-option{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:0.85rem;color:var(--text)}
+.multiselect-option{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:8px;cursor:pointer;font-size:0.88rem;color:var(--text);transition:background 0.15s ease,color 0.15s ease}
 .multiselect-option:hover{background:var(--surface-3)}
-.multiselect-option input{accent-color:var(--gold);cursor:pointer}
+.multiselect-option input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.multiselect-option-text{flex:1}
+.multiselect-option-icon{opacity:0;color:var(--gold);font-size:0.72rem;transition:opacity 0.15s ease}
+.multiselect-option.selected{background:rgba(184,149,94,0.16);color:var(--gold-light);font-weight:600}
+.multiselect-option.selected:hover{background:rgba(184,149,94,0.22)}
+.multiselect-option.selected .multiselect-option-icon{opacity:1}
 .multiselect-clear{border-bottom:1px solid var(--border);margin-bottom:4px;padding-bottom:9px;color:var(--text-faint);font-weight:600}
 #listings-section,#grid{scroll-margin-top:90px}
 
@@ -1032,14 +1037,20 @@ function populateDistricts(){
       const cb = document.createElement('input');
       cb.type = 'checkbox'; cb.value = d;
       cb.checked = selectedDistricts.has(d);
+      label.classList.toggle('selected', cb.checked);
       cb.addEventListener('change', (e)=>{
         if(e.target.checked) selectedDistricts.add(d); else selectedDistricts.delete(d);
+        label.classList.toggle('selected', e.target.checked);
         updateDistrictTriggerLabel();
       });
       const span = document.createElement('span');
+      span.className = 'multiselect-option-text';
       span.textContent = d;
+      const icon = document.createElement('i');
+      icon.className = 'fa-solid fa-check multiselect-option-icon';
       label.appendChild(cb);
       label.appendChild(span);
+      label.appendChild(icon);
       panel.appendChild(label);
     });
     updateDistrictTriggerLabel();
@@ -1050,7 +1061,9 @@ function syncDistrictCheckboxes(){
   const panel = document.getElementById('f-district-panel');
   if(!panel) return;
   panel.querySelectorAll('input[type=checkbox]').forEach(cb=>{
-    cb.checked = selectedDistricts.has(cb.value);
+    const checked = selectedDistricts.has(cb.value);
+    cb.checked = checked;
+    cb.closest('label')?.classList.toggle('selected', checked);
   });
 }
 
@@ -1118,14 +1131,20 @@ function populateStaticMultiselect(name){
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.value = opt.value;
     cb.checked = cfg.selected.has(opt.value);
+    label.classList.toggle('selected', cb.checked);
     cb.addEventListener('change', (e)=>{
       if(e.target.checked) cfg.selected.add(opt.value); else cfg.selected.delete(opt.value);
+      label.classList.toggle('selected', e.target.checked);
       updateStaticTriggerLabel(name);
     });
     const span = document.createElement('span');
+    span.className = 'multiselect-option-text';
     span.textContent = t[opt.key] || opt.value;
+    const icon = document.createElement('i');
+    icon.className = 'fa-solid fa-check multiselect-option-icon';
     label.appendChild(cb);
     label.appendChild(span);
+    label.appendChild(icon);
     panel.appendChild(label);
   });
   updateStaticTriggerLabel(name);
@@ -1136,7 +1155,9 @@ function syncStaticCheckboxes(name){
   if(!panel) return;
   const cfg = STATIC_MULTISELECTS[name];
   panel.querySelectorAll('input[type=checkbox]').forEach(cb=>{
-    cb.checked = cfg.selected.has(cb.value);
+    const checked = cfg.selected.has(cb.value);
+    cb.checked = checked;
+    cb.closest('label')?.classList.toggle('selected', checked);
   });
 }
 
