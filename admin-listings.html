@@ -96,6 +96,20 @@ tr.clickable:hover td{background:var(--surface2)}
 .payment-list li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.85rem}
 .tag{font-size:0.7rem;padding:2px 8px;border-radius:8px;background:var(--surface2);color:var(--text-muted)}
 .notify-panel{background:var(--surface);border:1px solid var(--gold);border-radius:10px;padding:16px}
+.lthumb{width:64px;height:48px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-inline-end:10px;cursor:zoom-in;background:#222;display:inline-block}
+.lthumb.none{text-align:center;line-height:48px;cursor:default}
+#peek{position:fixed;display:none;width:320px;height:250px;object-fit:cover;border-radius:12px;border:2px solid var(--gold);box-shadow:0 20px 50px rgba(0,0,0,0.6);z-index:2000;pointer-events:none}
+#gallery-pop{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:1500;padding:16px}
+#gallery-pop.open{display:flex}
+.gallery-card{background:#181b22;border-radius:14px;padding:16px;width:min(900px,100%);max-height:90vh;overflow:auto;color:#eee}
+.media-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.media-strip img{width:100%;height:130px;object-fit:cover;border-radius:8px}
+.media-links{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.media-links a{color:var(--gold-light)}
+#tf-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:300px;overflow:auto;margin-top:8px}
+#tf-picker .pick{display:flex;flex-direction:column;gap:4px;background:transparent;border:2px solid var(--border);border-radius:10px;padding:6px;color:inherit;font:inherit;font-size:0.72rem;text-align:start;cursor:pointer}
+#tf-picker .pick.on{border-color:var(--gold)}
+#tf-picker .lthumb{width:100%;height:90px;margin:0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -277,6 +291,7 @@ tr.clickable:hover td{background:var(--surface2)}
         <div class="photo-row" id="lf-photos"></div>
         <input type="file" id="lf-photo-input" accept="image/*" multiple onchange="handlePhotoUpload(event)">
       </div>
+      <div class="form-row"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="lf-cover-video" style="width:auto"> الغلاف من الفيديو (لما الصور تكون حمّام أو مطبخ بس)</label></div>
       <div class="form-row"><label>Video links (YouTube, Vimeo or Google Drive — one per line, optional)</label><textarea id="lf-video" rows="3" placeholder="https://...&#10;https://..."></textarea></div>
       <div style="display:flex;gap:10px;margin-top:16px">
         <button class="btn" onclick="saveListing()">Save</button>
@@ -312,7 +327,7 @@ tr.clickable:hover td{background:var(--surface2)}
           </select>
         </div>
       </div>
-      <div class="form-row"><label>Listing</label><select id="tf-listing"></select></div>
+      <div class="form-row"><label>Listing</label><select id="tf-listing"></select><div id="tf-picker"></div></div>
       <div class="form-grid">
         <div class="form-row"><label>Date (backdate if entering late)</label><input id="tf-date" type="date"></div>
         <div class="form-row"><label>Client name</label><input id="tf-client"></div>
@@ -428,6 +443,7 @@ async function loadListings(){
   const badge = document.getElementById('pending-count');
   badge.style.display = pendingCount ? 'inline-block' : 'none';
   badge.textContent = pendingCount;
+  if(typeof txCache!=='undefined' && txCache.length) renderTxTable(); // thumbnails need the listings
 }
 
 // ===== Istanbul district/neighborhood taxonomy =====
@@ -686,6 +702,78 @@ function filteredListingsForTable(){
   );
 }
 
+// ---- Recognise rooms by picture: thumbnails, hover preview, gallery ----
+function videoStill(l){
+  for(const u of ((l&&l.videoUrls)||[])){
+    const d=String(u).match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+    if(d) return `https://drive.google.com/thumbnail?id=${d[1]}&sz=w600`;
+    const y=String(u).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
+    if(y) return `https://img.youtube.com/vi/${y[1]}/hqdefault.jpg`;
+  }
+  return '';
+}
+function photoSrc(key){ return `${LISTINGS_URL}?photo=${encodeURIComponent(key)}`; }
+function coverSrc(l){
+  if(!l) return '';
+  const still=videoStill(l);
+  if(l.coverVideo && still) return still;
+  return (l.photos&&l.photos[0]) ? photoSrc(l.photos[0]) : still;
+}
+function thumbImg(l){
+  const src=coverSrc(l);
+  return src ? `<img class="lthumb" loading="lazy" referrerpolicy="no-referrer" src="${src}" data-lid="${l.id}" alt="">` : `<span class="lthumb none">—</span>`;
+}
+function txListing(t){ return listingsCache.find(l=>l.id===t.listingId) || listingsCache.find(l=>l.slug===t.listingSlug); }
+function mediaStrip(l){
+  if(!l) return '';
+  const imgs=(l.photos||[]).map(k=>photoSrc(k));
+  const still=videoStill(l); if(still) imgs.unshift(still);
+  if(!imgs.length) return '';
+  const videos=(l.videoUrls||[]).filter(u=>/^https?:\/\//i.test(u)).map((u,i)=>`<a href="${escapeHtml(u)}" target="_blank" rel="noopener">▶ فيديو ${i+1}</a>`).join('');
+  return `<div class="media-strip">${imgs.map(src=>`<img loading="lazy" referrerpolicy="no-referrer" src="${src}" alt="">`).join('')}</div><div class="media-links">${videos}</div>`;
+}
+function openGallery(l){
+  const box=document.getElementById('gallery-pop');
+  box.innerHTML=`<div class="gallery-card"><button class="btn secondary small" data-close>Close</button><h3>${escapeHtml(l.title)}</h3>${mediaStrip(l)}</div>`;
+  box.classList.add('open');
+}
+function renderPicker(){
+  const sel=document.getElementById('tf-listing'), box=document.getElementById('tf-picker');
+  box.innerHTML=[...sel.options].map(o=>{
+    const l=listingsCache.find(x=>x.id===o.value);
+    return l ? `<button type="button" class="pick${o.value===sel.value?' on':''}" data-pick="${l.id}">${thumbImg(l)}<span>${escapeHtml(l.title)}</span><small>${l.monthlyRent} ${escapeHtml(l.currency)}</small></button>` : '';
+  }).join('');
+}
+// capture phase, so tapping a picture never also opens the row behind it
+document.addEventListener('click',e=>{
+  const pop=document.getElementById('gallery-pop');
+  if(e.target===pop || e.target.closest('[data-close]')){ pop.classList.remove('open'); return; }
+  const pick=e.target.closest('[data-pick]');
+  if(pick){
+    e.stopPropagation(); e.preventDefault();
+    const sel=document.getElementById('tf-listing');
+    sel.value=pick.dataset.pick; sel.dispatchEvent(new Event('change'));
+    document.querySelectorAll('#tf-picker .pick').forEach(b=>b.classList.toggle('on',b===pick));
+    return;
+  }
+  const thumb=e.target.closest('img.lthumb');
+  if(thumb){
+    e.stopPropagation();
+    const l=listingsCache.find(x=>x.id===thumb.dataset.lid);
+    if(l) openGallery(l);
+  }
+},true);
+document.addEventListener('mouseover',e=>{
+  const peek=document.getElementById('peek');
+  const thumb=e.target.closest('img.lthumb');
+  if(!thumb || thumb.closest('#tf-picker')){ peek.style.display='none'; return; }
+  const r=thumb.getBoundingClientRect();
+  peek.referrerPolicy='no-referrer'; peek.src=thumb.src;
+  peek.style.display='block';
+  peek.style.left=Math.max(8, Math.min(r.right+12, innerWidth-340))+'px';
+  peek.style.top=Math.max(8, Math.min(r.top-100, innerHeight-270))+'px';
+});
+
 function renderListingsTable(){
   const tbody = document.getElementById('listings-tbody');
   if(!listingsCache.length){ tbody.innerHTML='<tr><td colspan="8">No listings yet.</td></tr>'; return; }
@@ -693,7 +781,7 @@ function renderListingsTable(){
   if(!rows.length){ tbody.innerHTML='<tr><td colspan="8">No listings match these filters.</td></tr>'; return; }
   tbody.innerHTML = rows.map(l=>`
     <tr class="clickable" onclick="openListingForm('${l.id}')">
-      <td>${l.submittedByOwner?'<i class="fa-solid fa-user-plus" style="color:var(--gold-light)" title="Submitted by owner"></i> ':''}${escapeHtml(l.title)}</td>
+      <td>${thumbImg(l)}${l.submittedByOwner?'<i class="fa-solid fa-user-plus" style="color:var(--gold-light)" title="Submitted by owner"></i> ':''}${escapeHtml(l.title)}</td>
       <td>${escapeHtml(l.district)}${l.neighborhood?` <span style="color:var(--text-muted)">· ${escapeHtml(l.neighborhood)}</span>`:''}</td>
       <td>${escapeHtml(l.roomType)}</td>
       <td>${l.monthlyRent} ${escapeHtml(l.currency)}</td>
@@ -999,6 +1087,7 @@ function openListingForm(id){
   document.getElementById('lf-rules').value = l ? l.rules : '';
   document.getElementById('lf-owner').value = l ? l.ownerContact : '';
   document.getElementById('lf-video').value = l && Array.isArray(l.videoUrls) ? l.videoUrls.join('\n') : '';
+  document.getElementById('lf-cover-video').checked = !!(l && l.coverVideo);
   document.getElementById('lf-maps-link').value = '';
   document.getElementById('lf-maps-link-status').textContent = '';
   document.getElementById('lf-delete-btn').style.display = l ? 'inline-block' : 'none';
@@ -1184,6 +1273,7 @@ async function saveListing(){
     rules: document.getElementById('lf-rules').value,
     ownerContact: document.getElementById('lf-owner').value,
     videoUrls: document.getElementById('lf-video').value.split('\n').map(s=>s.trim()).filter(Boolean),
+    coverVideo: document.getElementById('lf-cover-video').checked,
     lat: pinLat, lng: pinLng,
   };
   try{
@@ -1268,6 +1358,7 @@ function populateListingSelect(){
   };
   if(sel.options.length){ document.getElementById('tf-rent').value = sel.options[0].dataset.rent; }
   else{ document.getElementById('tf-rent').value = ''; }
+  renderPicker();
 }
 
 function updateExpectedCommission(){
@@ -1359,7 +1450,7 @@ function renderTxTable(){
       <td>${t.order_ref}</td>
       <td>${t.createdAt ? new Date(t.createdAt).toLocaleDateString() : ''}</td>
       <td>${escapeHtml(t.clientName)}</td>
-      <td>${escapeHtml(t.listingSlug)}</td>
+      <td>${thumbImg(txListing(t))}${escapeHtml(t.listingSlug)}</td>
       <td>${t.commissionCollected.toLocaleString()} TRY</td>
       <td>${t.commissionOutstanding.toLocaleString()} TRY</td>
       <td>${t.realizedProfit.toLocaleString()} TRY</td>
@@ -1372,6 +1463,7 @@ function openTxDetail(ref){
   if(!t) return;
   document.getElementById('txd-title').textContent = t.order_ref + ' — ' + t.clientName;
   document.getElementById('txd-body').innerHTML = `
+    ${mediaStrip(txListing(t))}
     <div style="display:flex;gap:8px;margin-bottom:16px;align-items:center">
       <label style="font-size:0.82rem;color:var(--text-muted)">Transaction date</label>
       <input type="date" id="txd-date" value="${t.createdAt ? new Date(t.createdAt).toISOString().slice(0,10) : ''}" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
@@ -1392,6 +1484,8 @@ function openTxDetail(ref){
       <input id="pay-note" placeholder="Note" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
       <button class="btn small" onclick="recordPayment('${ref}','commission')">Record payment</button>
     </div>
+    ${t.commissionOutstanding>0 && t.status!=='cancelled' ? `
+    <button class="btn small secondary" style="margin-bottom:16px" onclick="closeAtPaid('${ref}')">إقفال على المدفوع (${t.commissionCollected.toLocaleString()} TRY)</button>` : ''}
     ${t.commissionOutstanding>0 ? `
     <h4>Next payment due date <span style="font-weight:400;font-size:0.76rem;color:var(--text-muted)">(reminds you starting 2 days before)</span></h4>
     <div style="display:flex;gap:8px;margin-bottom:16px;align-items:center">
@@ -1431,6 +1525,23 @@ async function recordPayment(ref, kind){
   const data = await res.json();
   if(res.ok){ await loadTransactions(); openTxDetail(ref); showToast('Payment recorded','success'); }
   else showToast(data.error,'error');
+}
+
+// The client will not pay the rest: lower the agreed amount to what was
+// actually collected, and keep the original figure and reason in the notes.
+async function closeAtPaid(ref){
+  const t = txCache.find(x=>x.order_ref===ref);
+  if(!t) return;
+  const reason = prompt(`هتقفل الحساب على ${t.commissionCollected.toLocaleString()} TRY وتلغي المتبقي ${t.commissionOutstanding.toLocaleString()} TRY.\nاكتب السبب، أو دوس Cancel للرجوع:`);
+  if(reason === null) return;
+  const line = `إقفال على المدفوع ${new Date().toISOString().slice(0,10)}: المتفق كان ${t.commissionAgreed} TRY، اتدفع ${t.commissionCollected} TRY.${reason.trim() ? ' السبب: '+reason.trim() : ''}`;
+  const res = await fetch(TX_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({
+    action:'update', order_ref:ref, commissionAgreed:t.commissionCollected, notes:[t.notes, line].filter(Boolean).join('\n')
+  })});
+  const data = await res.json();
+  if(!res.ok){ showToast(data.error||'Failed','error'); return; }
+  await clearDueDate(ref);
+  showToast('تم الإقفال على المدفوع','success');
 }
 
 async function setDueDate(ref){
@@ -1678,5 +1789,7 @@ function notifyAboutListing(id){
 
 checkSession();
 </script>
+<img id="peek" alt="">
+<div id="gallery-pop"></div>
 </body>
 </html>

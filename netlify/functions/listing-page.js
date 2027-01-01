@@ -334,7 +334,7 @@ function renderListing(listing, lang, previewToken, allListings) {
 
   const photos = pub.photos || [];
   const allPhotoUrls = photos.map(photoUrl);
-  const galleryHtml = photos.length
+  let galleryHtml = photos.length
     ? `<div class="gallery ${photos.length === 1 ? "single" : ""}">
         <div class="gallery-main"><img src="${photoUrl(photos[0])}" loading="lazy" alt="${escapeHtml(pub.title)}" onclick="openLightbox(0)"></div>
         ${photos.length > 1 ? `<div class="gallery-side">${photos.slice(1, 5).map((k, i) => `<img src="${photoUrl(k)}" loading="lazy" alt="${escapeHtml(pub.title)}" onclick="openLightbox(${i + 1})">`).join("")}</div>` : ""}
@@ -361,7 +361,13 @@ function renderListing(listing, lang, previewToken, allListings) {
     : "";
   const videoUrls = Array.isArray(pub.videoUrls) ? pub.videoUrls.filter(Boolean) : [];
   const videoEmbeds = videoUrls.map((u) => videoEmbedHtml(u, t.watchVideo)).filter(Boolean).join("");
-  const videoHtml = videoEmbeds ? `<div class="section"><h3>${t.video}</h3>${videoEmbeds}</div>` : "";
+  const videoSection = videoEmbeds ? `<div class="section"><h3>${t.video}</h3>${videoEmbeds}</div>` : "";
+  const videoOnTop = (!photos.length || pub.coverVideo) && !!videoEmbeds;
+  if (videoOnTop) galleryHtml = videoSection + (photos.length ? galleryHtml : "");
+  const videoHtml = videoOnTop ? "" : videoSection;
+  const cueText = { en: "Price and details below", ar: "السعر والتفاصيل تحت", tr: "Fiyat ve detaylar aşağıda" }[lang] || "Price and details below";
+  const langLinks = [["en", "English"], ["ar", "العربية"], ["tr", "Türkçe"]]
+    .map(([code, name]) => `<a class="${code === lang ? "on" : ""}" href="?lang=${code}${previewQS}">${name}</a>`).join("");
   const waText = encodeURIComponent(`Hi, I'm interested in: ${pub.title} (${pub.district}) — ${canonical}`);
 
   const stat = (label, value, emphasize) => `<div class="stat${emphasize ? " price" : ""}"><label>${label}</label><span>${value || "—"}</span></div>`;
@@ -572,10 +578,22 @@ h1{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:0 0 6px;line-height:1.2}
 .mascot-intro-bubble.show{opacity:1;transform:translateY(0) scale(1)}
 .mascot-intro-bubble::after{content:"";position:absolute;bottom:-8px;inset-inline-end:30px;width:16px;height:16px;background:var(--surface);border-inline-end:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg)}
 @media(max-width:480px){.mascot-chat{inset-inline-end:14px;bottom:14px}}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.langs{display:flex;gap:4px;border:1px solid var(--gold);border-radius:30px;padding:3px}
+.langs a{color:var(--text);text-decoration:none;font-weight:700;font-size:0.85rem;padding:7px 12px;border-radius:30px}
+.langs a.on{background:var(--gold);color:#1a1420}
+.scroll-cue{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:150;background:var(--gold);color:#1a1420;border:none;border-radius:40px;padding:12px 20px;font-family:inherit;font-weight:800;font-size:0.9rem;box-shadow:0 10px 30px rgba(0,0,0,0.55);cursor:pointer;white-space:nowrap;transition:opacity 0.3s}
+.scroll-cue b{display:inline-block;animation:cue-bounce 1s infinite}
+.scroll-cue.gone{opacity:0;pointer-events:none}
+@keyframes cue-bounce{0%,100%{transform:translateY(-2px)}50%{transform:translateY(5px)}}
+@media(max-width:480px){.scroll-cue{bottom:124px}}
+@media(max-width:480px){.mascot-intro-bubble{display:none}.mascot-toggle.mascot-intro-zoom{animation:none}}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="back" href="/accommodation/">&larr; ${t.back}</a></div>
+<div class="topbar"><a class="back" href="/accommodation/">&larr; ${t.back}</a><nav class="langs">${langLinks}</nav></div>
+<button type="button" class="scroll-cue" id="scroll-cue" onclick="window.scrollBy({top:innerHeight*0.8,behavior:'smooth'})">${cueText} <b>⬇</b></button>
+<script>addEventListener("scroll",function(){document.getElementById("scroll-cue").classList.toggle("gone",scrollY>200)},{passive:true});</script>
 <div class="wrap">
 <div class="badges">
 ${isPreview ? `<div class="status-badge" style="background:#1f6feb;color:#fff">PREVIEW — ${escapeHtml(listing.status)}</div>` : ""}

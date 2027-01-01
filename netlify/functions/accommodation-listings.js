@@ -276,6 +276,7 @@ async function handlePost(event) {
       rules: body.rules || "",
       description: body.description || "",
       buildingId: body.buildingId || "",
+      coverVideo: !!body.coverVideo,
       photos: [],
       videoUrls: Array.isArray(body.videoUrls) ? body.videoUrls.filter((u) => typeof u === "string" && u.trim()) : [],
       lat: typeof body.lat === "number" ? body.lat : null,
@@ -299,7 +300,7 @@ async function handlePost(event) {
     const editable = [
       "title", "district", "neighborhood", "roomType", "monthlyRent", "currency", "deposit",
       "bills", "furnishing", "genderPolicy", "transport", "rules",
-      "description", "videoUrls", "lat", "lng", "ownerContact", "buildingId",
+      "description", "videoUrls", "lat", "lng", "ownerContact", "buildingId", "coverVideo",
     ];
     for (const f of editable) {
       if (body[f] === undefined) continue;
