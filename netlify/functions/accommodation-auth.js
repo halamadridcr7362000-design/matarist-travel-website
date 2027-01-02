@@ -4,6 +4,7 @@
 // other accommodation functions verify on every write.
 const crypto = require("crypto");
 const { sign } = require("./_lib/accommodation-security");
+const { attempt } = require("./_lib/rate-limit");
 
 const SESSION_HOURS = 12;
 
@@ -42,6 +43,12 @@ exports.handler = async function (event) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: "Password required" }) };
     }
 
+    // 10 wrong passwords per visitor per 15 minutes.
+    const tries = await attempt(event, "login", 10, 15);
+    if (!tries.ok) {
+      return { statusCode: 429, headers, body: JSON.stringify({ error: "Too many attempts, please try again later" }) };
+    }
+
     const given = Buffer.from(password);
     const expected = Buffer.from(adminPassword);
     const match = given.length === expected.length && crypto.timingSafeEqual(given, expected);
@@ -50,6 +57,7 @@ exports.handler = async function (event) {
       return { statusCode: 401, headers, body: JSON.stringify({ error: "Invalid password" }) };
     }
 
+    await tries.clear();
     const exp = Date.now() + SESSION_HOURS * 60 * 60 * 1000;
     const token = sign({ exp }, secret);
 

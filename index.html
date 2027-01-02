@@ -1312,7 +1312,7 @@ function addMessage(text, isUser) {
   const div = document.getElementById("chat-messages");
   const msg = document.createElement("div");
   msg.className = "message " + (isUser ? "user-message" : "bot-message");
-  msg.innerHTML = `<div class="message-bubble">${text.replace(/\n/g,"<br>")}</div><div class="message-time">${getTime()}</div>`;
+  msg.innerHTML = `<div class="message-bubble">${text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>")}</div><div class="message-time">${getTime()}</div>`;
   div.appendChild(msg);
   scrollToBottom();
 }

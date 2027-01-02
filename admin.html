@@ -444,7 +444,7 @@ function closeNotif(){document.getElementById('notif-popup').classList.remove('s
 // ── Polling ──
 async function checkNewOrders(){
   try{
-    const res=await fetch(BLOBS_URL);const data=await res.json();
+    const res=await fetch(BLOBS_URL,{headers:authHeaders()});const data=await res.json();
     if(data.orders&&data.orders.length>0){
       const local=getOrders();const localIds=new Set(local.map(o=>String(o.id)));
       const serverNew=data.orders.filter(o=>!localIds.has(String(o.id)));
@@ -572,6 +572,21 @@ async function restoreFromServer(){
   else showToast('⚠️ لا توجد بيانات على السيرفر','error');
 }
 
+// Orders arrive from the public order form, so nothing in them may reach the
+// page as HTML. escOrder returns a display copy; the stored order is untouched.
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// For values placed inside an onclick="...": letters, digits, _ . - only.
+function safeId(v){return String(v==null?'':v).replace(/[^\w.-]/g,'');}
+function escOrder(o){
+  const out={};
+  for(const k of Object.keys(o||{})){
+    const v=o[k];
+    out[k]=(typeof v==='number'||typeof v==='boolean'||v==null)?v:esc(typeof v==='object'?JSON.stringify(v):v);
+  }
+  out.id=safeId((o||{}).id);out.safe_ref=safeId((o||{}).order_ref);
+  return out;
+}
+
 function refreshOrders(){updateStats();updateTabCounts();renderTable();}
 
 function updateStats(){
@@ -606,7 +621,7 @@ function renderTable(){
   const statusFilter=document.getElementById('status-filter')?.value||'all';
   const filtered=orders.filter(o=>{
     const matchSvc=currentService==='all'||o.type===currentService;
-    const matchSearch=!search||(o.name||'').toLowerCase().includes(search)||(o.phone||'').includes(search);
+    const matchSearch=!search||String(o.name||'').toLowerCase().includes(search)||String(o.phone||'').includes(search);
     const matchStatus=statusFilter==='all'||o.status===statusFilter;
     return matchSvc&&matchSearch&&matchStatus;
   });
@@ -614,11 +629,11 @@ function renderTable(){
   if(filtered.length===0){wrap.innerHTML=`<div class="empty-state"><i class="fa-solid fa-inbox"></i><div>لا توجد طلبات</div></div>`;return;}
   const typeLabels={flight:'✈️ طيران',hotel:'🏨 فندق',visa:'🛂 تأشيرة',cargo:'📦 كارجو',transfer:'🚖 توصيل',package:'🌍 برنامج'};
   wrap.innerHTML=`<table class="orders-table"><thead><tr><th>رقم</th><th>العميل</th><th>الخدمة</th><th>الواتساب</th><th>التاريخ</th><th>الحالة</th></tr></thead><tbody>
-  ${filtered.map(o=>`<tr onclick="openOrder('${o.id}')">
+  ${filtered.map(escOrder).map(o=>`<tr onclick="openOrder('${safeId(o.id)}')">
     <td style="color:var(--gold);font-size:0.82rem;font-weight:700">${o.order_ref||'MAT-????'}</td>
     <td><strong>${o.name||'—'}</strong>${o.manual_entry?'<span style="background:rgba(201,168,76,0.2);color:var(--gold);font-size:0.68rem;padding:2px 6px;border-radius:8px;margin-right:6px">يدوي</span>':''}</td>
     <td>${typeLabels[o.type]||o.type}</td>
-    <td><a href="https://wa.me/${(o.phone||'').replace(/\D/g,'')}" target="_blank" onclick="event.stopPropagation()" style="color:#25d366">${o.phone||'—'}</a></td>
+    <td><a href="https://wa.me/${String(o.phone||'').replace(/\D/g,'')}" target="_blank" onclick="event.stopPropagation()" style="color:#25d366">${o.phone||'—'}</a></td>
     <td style="color:var(--text-muted);font-size:0.82rem">${o.date||'—'}</td>
     <td>${getStatusBadge(o.status)}</td>
   </tr>`).join('')}
@@ -632,7 +647,7 @@ function getStatusBadge(status){
 
 function getNextOrderRef(){
   const orders=getOrders();
-  const nums=orders.map(o=>{const m=(o.order_ref||'').match(/MAT-(\d+)/);return m?parseInt(m[1]):0;});
+  const nums=orders.map(o=>{const m=String(o.order_ref||'').match(/MAT-(\d+)/);return m?parseInt(m[1]):0;});
   return'MAT-'+String((nums.length?Math.max(...nums):0)+1).padStart(4,'0');
 }
 
@@ -755,7 +770,7 @@ function saveManualOrder(){
   }
 
   const orders=getOrders();
-  const nums=orders.map(o=>{const m=(o.order_ref||'').match(/MAT-(\d+)/);return m?parseInt(m[1]):0;});
+  const nums=orders.map(o=>{const m=String(o.order_ref||'').match(/MAT-(\d+)/);return m?parseInt(m[1]):0;});
   data.order_ref='MAT-'+String((nums.length?Math.max(...nums):0)+1).padStart(4,'0');
   orders.unshift(data);
   saveOrders(orders);
@@ -939,9 +954,9 @@ function buildFlightLegEditor(prefix, o, legLabel, isReturn){
 }
 
 function openOrder(id){
-  const orders=getOrders();const order=orders.find(o=>String(o.id)===String(id));
-  if(!order)return;
-  currentOrder=order;profitType=order.profit_type||'fixed';
+  const orders=getOrders();const stored=orders.find(o=>safeId(o.id)===safeId(id));
+  if(!stored)return;
+  currentOrder=stored;const order=escOrder(stored);profitType=order.profit_type||'fixed';
   const typeLabels={flight:'✈️ حجز طيران',hotel:'🏨 فندق',visa:'🛂 تأشيرة',cargo:'📦 كارجو',transfer:'🚖 توصيل VIP',package:'🌍 برنامج سياحي'};
   document.getElementById('panel-title').textContent=typeLabels[order.type]||order.type;
   const basePrice=order.base_price||'';
@@ -1288,7 +1303,7 @@ _Matarist Travel — وجهتك القادمة تبدأ من هنا_ ✨`.trim()
 
 function sendWhatsApp(type){
   if(!currentOrder)return;
-  const phone=(currentOrder.phone||'').replace(/\D/g,'');
+  const phone=String(currentOrder.phone||'').replace(/\D/g,'');
   if(!phone){showToast('لا يوجد رقم واتساب!','error');return;}
   let msg='';
   if(type==='review'){

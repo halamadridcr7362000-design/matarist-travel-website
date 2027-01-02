@@ -8,6 +8,7 @@
 const crypto = require("crypto");
 const { requireSession } = require("./_lib/accommodation-security");
 const { getAllSubscribers, saveAllSubscribers } = require("./_lib/accommodation-store");
+const { attempt } = require("./_lib/rate-limit");
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -57,7 +58,12 @@ async function handleGet(event) {
 async function handlePost(event) {
   const body = JSON.parse(event.body || "{}");
 
-  if (body.action === "subscribe") return handleSubscribe(body);
+  if (body.action === "subscribe") {
+    if (!(await attempt(event, "subscribe", 10, 60)).ok) {
+      return { statusCode: 429, headers: jsonHeaders(), body: JSON.stringify({ error: "Too many attempts, please try again later" }) };
+    }
+    return handleSubscribe(body);
+  }
 
   const session = requireSession(event);
   if (!session) {

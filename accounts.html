@@ -272,6 +272,21 @@ async function loadAccommodationOrders(){
   }catch(e){ accommodationOrdersCache = []; }
 }
 
+// Orders arrive from the public order form, so nothing in them may reach the
+// page as HTML. escOrder returns a display copy; the stored order is untouched.
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// For values placed inside an onclick="...": letters, digits, _ . - only.
+function safeId(v){return String(v==null?'':v).replace(/[^\w.-]/g,'');}
+function escOrder(o){
+  const out={};
+  for(const k of Object.keys(o||{})){
+    const v=o[k];
+    out[k]=(typeof v==='number'||typeof v==='boolean'||v==null)?v:esc(typeof v==='object'?JSON.stringify(v):v);
+  }
+  out.id=safeId((o||{}).id);out.safe_ref=safeId((o||{}).order_ref);
+  return out;
+}
+
 function getCombinedOrders(){
   return getOrders().concat(accommodationOrdersCache);
 }
@@ -578,7 +593,7 @@ function renderTransactions(){
   const sorted = [...filtered].sort((a,b)=>b.id-a.id);
 
   wrap.innerHTML = '<table class="acc-table"><thead><tr><th>رقم الطلب</th><th>تاريخ التأكيد</th><th>العميل</th><th>الخدمة</th><th>سعر الخدمة</th><th>الربح</th><th>السعر النهائي</th><th>الحالة</th><th></th></tr></thead><tbody>'+
-    sorted.map(o=>{
+    sorted.map(escOrder).map(o=>{
       const base=parseFloat(o.base_price||0);
       const final=parseFloat(o.final_price||0);
       const profit=calcProfit(o);
@@ -587,7 +602,7 @@ function renderTransactions(){
       // Manual per-row export, independent of the "جديد فقط"/"كل المؤكدة"
       // bulk buttons and their silent id-based dedup — lets the admin
       // resend a single order on demand if a bulk export missed it.
-      const exportBtn = isConfirmed ? '<button class="row-export-btn" onclick="exportSingleOrder(\''+(o.order_ref||'')+'\', this)">تصدير</button>' : '';
+      const exportBtn = isConfirmed ? '<button class="row-export-btn" onclick="exportSingleOrder(\''+o.safe_ref+'\', this)">تصدير</button>' : '';
       return '<tr style="'+(isConfirmed?'':'opacity:0.6')+'"><td style="color:var(--gold);font-weight:700;font-size:0.8rem">'+(o.order_ref||'—')+'</td><td style="color:var(--text-muted);font-size:0.8rem">'+confirmDate+'</td><td><strong>'+(o.name||'—')+'</strong></td><td>'+(typeLabels[o.type]||o.type)+'</td><td style="color:var(--text-muted)">'+(base?formatAmount(base):'—')+'</td><td class="profit-cell">'+(isConfirmed&&profit>0?formatAmount(profit):'—')+'</td><td>'+(final?formatAmount(final):'—')+'</td><td>'+(statusMap[o.status]||'⚪')+' '+(o.status||'—')+'</td><td>'+exportBtn+'</td></tr>';
     }).join('')+
     '</tbody><tfoot><tr><td colspan="5" style="text-align:right;color:var(--text-muted);font-size:0.85rem">إجمالي المؤكدة: '+confirmedFiltered.length+' طلب</td><td class="profit-cell">'+(totalProfit>0?formatAmount(totalProfit):'—')+'</td><td style="color:var(--gold);font-weight:900">'+(totalRevenue>0?formatAmount(totalRevenue):'—')+'</td><td></td><td></td></tr></tfoot></table>';
@@ -604,9 +619,15 @@ function buildRow(o){
   return [o.order_ref||'—',o.date||'—',confirmedDate,o.name||'—',o.phone||'—',typeLabels[o.type]||o.type,o.admin_from||o.from||o.city||o.destination||'—',o.admin_to||o.to||o.country||'—',o.admin_date||o.date_travel||o.checkin||'—',o.pax||o.guests||'1',base||0,profit||0,final||0,o.notes||o.client_msg||''];
 }
 
+// A customer-typed value such as "=IMPORTXML(...)" would run as a formula in
+// the sheet; a leading apostrophe keeps it as text. Phone numbers are left alone.
+function sheetSafe(v){
+  return typeof v==='string' && /^\s*[=+\-@]/.test(v) && !/^[+\-]?[\d\s().-]+$/.test(v) ? "'"+v : v;
+}
+
 async function sendToSheet(order){
   try{
-    await fetch(SHEETS_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:SHEET_NAMES[order.type]||'الكل',row:buildRow(order)})});
+    await fetch(SHEETS_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({sheet:SHEET_NAMES[order.type]||'الكل',row:buildRow(order).map(sheetSafe)})});
     return true;
   } catch(e){ return false; }
 }
@@ -619,7 +640,7 @@ async function sendToSheet(order){
 // failed for one order, the bulk buttons will keep skipping it forever. This
 // lets the admin resend that one row on demand without touching the others.
 async function exportSingleOrder(ref, btnEl){
-  const order = getCombinedOrders().find(o=>String(o.order_ref)===String(ref));
+  const order = getCombinedOrders().find(o=>safeId(o.order_ref)===safeId(ref));
   if(!order){ showToast('تعذر إيجاد الطلب', 'error'); return; }
   if(btnEl){ btnEl.disabled = true; btnEl.textContent = '...جاري'; }
   const ok = await sendToSheet(order);

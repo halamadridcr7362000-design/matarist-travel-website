@@ -12,6 +12,7 @@ const {
   isPubliclyVisible,
 } = require("./_lib/accommodation-store");
 const { resolveCover } = require("./_lib/cover");
+const { attempt } = require("./_lib/rate-limit");
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -67,6 +68,18 @@ function extractLatLng(str) {
 
 const ALLOWED_MAPS_HOSTS = ["maps.app.goo.gl", "goo.gl", "maps.google.com", "www.google.com", "google.com"];
 
+function isMapsUrl(url) {
+  return url.protocol === "https:" && !url.port && ALLOWED_MAPS_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith("." + h));
+}
+
+function safeDecode(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch (e) {
+    return s;
+  }
+}
+
 // Resolves a Google Maps link to {lat, lng} by following redirects
 // server-side (never executes JS, so it only finds coordinates that ride
 // along in the URL itself — see the comment on the resolveMapLink action
@@ -78,27 +91,32 @@ async function resolveGoogleMapsLink(inputUrl) {
   } catch (e) {
     return null;
   }
-  if (!ALLOWED_MAPS_HOSTS.some((h) => parsed.hostname === h || parsed.hostname.endsWith("." + h))) {
-    return null;
-  }
+  if (!isMapsUrl(parsed)) return null;
 
-  const direct = extractLatLng(decodeURIComponent(inputUrl));
+  const direct = extractLatLng(safeDecode(inputUrl));
   if (direct) return direct;
 
-  let current = inputUrl;
+  let current = parsed;
   for (let hop = 0; hop < 4; hop++) {
     let res;
     try {
-      res = await fetch(current, { redirect: "manual", headers: { "User-Agent": "Mozilla/5.0" } });
+      res = await fetch(current.href, { redirect: "manual", signal: AbortSignal.timeout(4000), headers: { "User-Agent": "Mozilla/5.0" } });
     } catch (e) {
       return null;
     }
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get("location");
       if (!loc) return null;
-      const found = extractLatLng(decodeURIComponent(loc));
+      const found = extractLatLng(safeDecode(loc));
       if (found) return found;
-      current = loc;
+      // Every hop must stay on a Google host: an open redirect there must not
+      // turn this into a way to make our server fetch any address.
+      try {
+        current = new URL(loc, current);
+      } catch (e) {
+        return null;
+      }
+      if (!isMapsUrl(current)) return null;
       continue;
     }
     break;
@@ -155,6 +173,9 @@ async function handleGet(event) {
     if (!qs.url || qs.url.length > 500) {
       return { statusCode: 400, headers: jsonHeaders(), body: JSON.stringify({ error: "Missing or invalid url" }) };
     }
+    if (!session && !(await attempt(event, "maplink", 60, 60)).ok) {
+      return { statusCode: 429, headers: jsonHeaders(), body: JSON.stringify({ error: "Too many attempts, please try again later" }) };
+    }
     const coords = await resolveGoogleMapsLink(qs.url);
     return { statusCode: 200, headers: jsonHeaders(), body: JSON.stringify(coords ? { resolved: true, ...coords } : { resolved: false }) };
   }
@@ -188,6 +209,11 @@ async function handleGet(event) {
   return { statusCode: 200, headers: jsonHeaders(), body: JSON.stringify({ listings: pub }) };
 }
 
+// Only ever store or serve a picture type, never e.g. text/html.
+function imageType(type) {
+  return /^image\/(jpeg|png|webp|gif|avif)$/.test(type || "") ? type : "image/jpeg";
+}
+
 async function servePhoto(event, key) {
   const listings = await getAllListings();
   const owner = listings.find((l) => (l.photos || []).includes(key));
@@ -217,8 +243,10 @@ async function servePhoto(event, key) {
     statusCode: 200,
     headers: {
       ...headers,
-      "Content-Type": (res.metadata && res.metadata.contentType) || "image/jpeg",
-      "Cache-Control": "public, max-age=86400",
+      "Content-Type": imageType(res.metadata && res.metadata.contentType),
+      "X-Content-Type-Options": "nosniff",
+      // A draft's photo must not stay in shared caches.
+      "Cache-Control": isPubliclyVisible(owner) ? "public, max-age=86400" : "private, no-store",
     },
     body: Buffer.from(res.data).toString("base64"),
     isBase64Encoded: true,
@@ -245,7 +273,12 @@ async function handlePost(event) {
   // These two run WITHOUT a session — they're how a property owner submits
   // their own listing from the public site. Everything else below still
   // requires an admin session, same as before.
-  if (action === "submit") return handleOwnerSubmit(body);
+  if (action === "submit") {
+    if (!(await attempt(event, "submit", 10, 60)).ok) {
+      return { statusCode: 429, headers: jsonHeaders(), body: JSON.stringify({ error: "Too many attempts, please try again later" }) };
+    }
+    return handleOwnerSubmit(body);
+  }
   if (action === "submitPhoto") return handleOwnerSubmitPhoto(body);
 
   const session = requireSession(event);
@@ -331,7 +364,7 @@ async function handlePost(event) {
     const key = `photo:${crypto.randomUUID()}`;
     const buffer = Buffer.from(body.imageBase64, "base64");
     const { listingsStore } = require("./_lib/accommodation-store");
-    await listingsStore().set(key, buffer, { metadata: { contentType: body.contentType || "image/jpeg" } });
+    await listingsStore().set(key, buffer, { metadata: { contentType: imageType(body.contentType) } });
     listings[idx].photos = [...(listings[idx].photos || []), key];
     listings[idx].updatedAt = Date.now();
     await saveAllListings(listings);
@@ -366,6 +399,11 @@ async function handlePost(event) {
   }
 
   if (action === "removePhoto") {
+    // The listings themselves live in the same store, so never delete a key
+    // that is not one of this listing's photos.
+    if (!(listings[idx].photos || []).includes(body.photoKey)) {
+      return { statusCode: 400, headers: jsonHeaders(), body: JSON.stringify({ error: "Not a photo of this listing" }) };
+    }
     if (listings[idx].cover === body.photoKey) listings[idx].cover = "";
     listings[idx].photos = (listings[idx].photos || []).filter((k) => k !== body.photoKey);
     listings[idx].updatedAt = Date.now();

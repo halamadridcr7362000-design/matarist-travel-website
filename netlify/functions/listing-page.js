@@ -107,11 +107,11 @@ function relatedCardHtml(pubL, lang) {
   const img = pubL.cover;
   const typeLabel = ROOM_TYPE_LABEL[pubL.roomType] || pubL.roomType;
   return `<a class="related-card" href="/accommodation/${pubL.slug}?lang=${lang}">
-    ${img ? `<img src="${img}" loading="lazy" referrerpolicy="no-referrer" alt="${escapeHtml(pubL.title)}">` : `<div class="related-card-noimg"><i class="fa-solid fa-image"></i></div>`}
+    ${img ? `<img src="${escapeHtml(img)}" loading="lazy" referrerpolicy="no-referrer" alt="${escapeHtml(pubL.title)}">` : `<div class="related-card-noimg"><i class="fa-solid fa-image"></i></div>`}
     <div class="related-card-body">
       <div class="related-card-title">${escapeHtml(pubL.title)}</div>
       <div class="related-card-meta">${escapeHtml(pubL.district)} &middot; ${escapeHtml(typeLabel)}</div>
-      <div class="related-card-price">${pubL.monthlyRent} ${escapeHtml(pubL.currency)}</div>
+      <div class="related-card-price">${escapeHtml(pubL.monthlyRent)} ${escapeHtml(pubL.currency)}</div>
     </div>
   </a>`;
 }
@@ -621,7 +621,7 @@ ${genderBadge}
 <div class="meta">${escapeHtml(pub.district)}<span class="dot">&middot;</span>${escapeHtml(ROOM_TYPE_LABEL[pub.roomType] || pub.roomType)}</div>
 ${galleryHtml}
 <div class="stats">
-${stat(t.rent, `${pub.monthlyRent} ${escapeHtml(pub.currency)}`, true)}
+${stat(t.rent, `${escapeHtml(pub.monthlyRent)} ${escapeHtml(pub.currency)}`, true)}
 ${stat(t.deposit, escapeHtml(pub.deposit))}
 ${stat(t.bills, escapeHtml(pub.bills))}
 ${stat(t.furnishing, escapeHtml(pub.furnishing))}
@@ -793,7 +793,12 @@ exports.handler = async function (event) {
   // Every response here explicitly opts out of caching — "changes reflected
   // correctly" when publishing/unpublishing/renting a listing is a hard
   // requirement and nothing here is expensive enough to need edge caching.
-  const NO_STORE = { "Cache-Control": "no-store" };
+  const NO_STORE = {
+    "Cache-Control": "no-store",
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  };
 
   if (!slug) {
     return { statusCode: 404, headers: { "Content-Type": "text/html; charset=utf-8", ...NO_STORE }, body: page404(lang) };
@@ -816,7 +821,9 @@ exports.handler = async function (event) {
     return { statusCode: 410, headers: { "Content-Type": "text/html; charset=utf-8", ...NO_STORE }, body: page410(lang) };
   }
 
-  if (listing.status === "draft" || listing.status === "unpublished") {
+  // Anything not approved (draft, unpublished, and also an owner submission
+  // that is still pending or was rejected) needs the admin's preview token.
+  if (!isPubliclyVisible(listing)) {
     const secret = process.env.ACCOMMODATION_SESSION_SECRET;
     const previewPayload = secret ? verifyToken(qs.preview, secret) : null;
     const validPreview = previewPayload && previewPayload.listingId === listing.id;

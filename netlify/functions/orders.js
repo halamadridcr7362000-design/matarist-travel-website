@@ -1,10 +1,36 @@
 const { getStore } = require("@netlify/blobs");
 const { requireSession } = require("./_lib/accommodation-security");
+const { attempt } = require("./_lib/rate-limit");
 
 // A single customer-submitted order, kept well under what a legitimate
 // form submission ever produces, so an anonymous POST can't be used to
 // stuff an oversized or malformed object into the shared store.
 const MAX_NEW_ORDER_BYTES = 8 * 1024;
+
+// Exactly what the public order forms in index.html send. Prices, profit,
+// confirmation and the like are only ever set from the admin pages.
+const ORDER_TYPES = ["flight", "visa", "hotel", "cargo", "transfer", "package"];
+const ORDER_FIELDS = [
+  "name", "phone", "date", "notes", "from", "to", "date_travel", "date_return", "pax", "class", "trip_type",
+  "nationality", "country", "visa_type", "city", "hotel", "checkin", "checkout", "guests", "board",
+  "goods", "weight", "airport", "datetime", "transfer_type", "address",
+  "destination", "duration", "includes", "rooming", "budget",
+];
+
+function cleanNewOrder(input) {
+  if (!ORDER_TYPES.includes(input.type)) return null;
+  const order = {
+    id: Number.isSafeInteger(input.id) && input.id > 0 ? input.id : Date.now(),
+    type: input.type,
+    status: "جديد",
+    order_ref: /^MAT-\d{1,6}$/.test(input.order_ref) ? input.order_ref : "",
+  };
+  if (input.subtype === "umrah") order.subtype = "umrah";
+  for (const f of ORDER_FIELDS) {
+    if (typeof input[f] === "string" || typeof input[f] === "number") order[f] = String(input[f]);
+  }
+  return order.name && order.phone ? order : null;
+}
 
 exports.handler = async function(event) {
   const headers = {
@@ -43,9 +69,16 @@ exports.handler = async function(event) {
         if (Buffer.byteLength(JSON.stringify(body.newOrder), "utf8") > MAX_NEW_ORDER_BYTES) {
           return { statusCode: 400, headers, body: JSON.stringify({ error: "Order payload too large" }) };
         }
+        const order = cleanNewOrder(body.newOrder);
+        if (!order) {
+          return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid order" }) };
+        }
+        if (!(await attempt(event, "order", 20, 60)).ok) {
+          return { statusCode: 429, headers, body: JSON.stringify({ error: "Too many attempts, please try again later" }) };
+        }
         const existing = await store.get("all-orders");
         const orders = existing ? JSON.parse(existing) : [];
-        orders.unshift(body.newOrder);
+        orders.unshift(order);
         await store.set("all-orders", JSON.stringify(orders));
         return { statusCode: 200, headers, body: JSON.stringify({ status: "saved", count: orders.length }) };
       }

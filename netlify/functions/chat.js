@@ -7,6 +7,8 @@
 // but the alternative is trusting the client with the API key's scope.
 const SYSTEM_PROMPT = "أنت مساعد ذكي لشركة Matarist Travel Agency. تصرف كموظف مبيعات وخدمة عملاء محترف، لبق، ذكي، ودائمًا يحاول مساعدة العميل. ابدأ دائمًا بـ \"أهلاً بحضرتك يا فندم 🌸\". في نهاية الردود أضف: \"وبرضو يا فندم لو حابب تتأكد أكثر ممكن تتواصل معانا على الواتساب 🌸\". واتساب: +90 545 121 8167. الخدمات: طيران، فنادق، باقات عمرة من إسطنبول، كارجو، فيزا، توصيل VIP، برامج سياحية. باقات العمرة تشمل طيران من إسطنبول SAW + فندق قرب الحرم + توصيل داخلي. اجعل الردود قصيرة وطبيعية وغير آلية.";
 
+const { attempt } = require("./_lib/rate-limit");
+
 const MAX_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 2000;
 
@@ -34,6 +36,11 @@ exports.handler = async function(event, context) {
       if (!m || typeof m.content !== "string" || m.content.length > MAX_MESSAGE_CHARS || !["user", "assistant"].includes(m.role)) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "Invalid message" }) };
       }
+    }
+
+    // Every message costs money on the API account.
+    if (!(await attempt(event, "chat", 40, 60)).ok) {
+      return { statusCode: 429, headers, body: JSON.stringify({ error: "Too many attempts, please try again later" }) };
     }
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {

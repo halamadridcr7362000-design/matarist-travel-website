@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2330;--border:#30363d;--gold:#c9a84c;--gold-light:#e8c97a;--text:#e6edf3;--text-muted:#7d8590;--green:#2ea043;--red:#da3633;--blue:#1f6feb;}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -358,7 +358,7 @@ tr.clickable:hover td{background:var(--surface2)}
 
 <div class="toast" id="toast"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 const AUTH_URL='/.netlify/functions/accommodation-auth';
 const LISTINGS_URL='/.netlify/functions/accommodation-listings';
@@ -1499,7 +1499,7 @@ function openTxDetail(ref){
       <div class="detail-card"><label>Landlord share paid / agreed</label><span>${t.landlordSharePaid.toLocaleString()} / ${t.landlordShareAgreed.toLocaleString()} TRY</span></div>
     </div>
     <h4>Client payments</h4>
-    <ul class="payment-list">${(t.payments||[]).map(p=>`<li><span>${p.date} — ${p.note||''}</span><span>${p.amount.toLocaleString()} TRY</span></li>`).join('') || '<li>None yet</li>'}</ul>
+    <ul class="payment-list">${(t.payments||[]).map(p=>`<li><span>${escapeHtml(p.date)} — ${escapeHtml(p.note||'')}</span><span>${p.amount.toLocaleString()} TRY</span></li>`).join('') || '<li>None yet</li>'}</ul>
     <div style="display:flex;gap:8px;margin-bottom:16px">
       <input type="number" id="pay-amount" placeholder="Amount" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
       <input id="pay-note" placeholder="Note" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
@@ -1516,7 +1516,7 @@ function openTxDetail(ref){
       ${t.nextDueDate?`<button class="btn small secondary" onclick="clearDueDate('${ref}')">Clear</button>`:''}
     </div>` : ''}
     <h4>Landlord share payouts</h4>
-    <ul class="payment-list">${(t.landlordSharePayments||[]).map(p=>`<li><span>${p.date} — ${p.note||''}</span><span>${p.amount.toLocaleString()} TRY</span></li>`).join('') || '<li>None yet</li>'}</ul>
+    <ul class="payment-list">${(t.landlordSharePayments||[]).map(p=>`<li><span>${escapeHtml(p.date)} — ${escapeHtml(p.note||'')}</span><span>${p.amount.toLocaleString()} TRY</span></li>`).join('') || '<li>None yet</li>'}</ul>
     <div style="display:flex;gap:8px;margin-bottom:16px">
       <input type="number" id="ls-amount" placeholder="Amount" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">
       <input id="ls-note" placeholder="Note" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text)">

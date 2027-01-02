@@ -1,0 +1,10 @@
+# The GitHub repo is public and everything in it is served by the website.
+# Internal notes, contact lists and local tools stay on this computer.
+/*.md
+/.claude/
+/room-leads.html
+/roomst-poster-sample.html
+/scratchpad_b64.txt
+/poster-preview/
+.env*
+node_modules/
