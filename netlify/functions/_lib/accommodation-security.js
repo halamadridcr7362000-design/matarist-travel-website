@@ -47,7 +47,11 @@ function requireSession(event) {
   const h = event.headers || {};
   const authHeader = h.authorization || h.Authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
-  return verifyToken(token, secret);
+  const payload = verifyToken(token, secret);
+  // The same secret also signs one-listing tokens (draft preview, owner photo
+  // upload). Those carry listingId/purpose and must never count as a login.
+  if (!payload || payload.listingId || payload.purpose) return null;
+  return payload;
 }
 
 module.exports = { sign, verifyToken, requireSession };
