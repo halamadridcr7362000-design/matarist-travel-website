@@ -11,6 +11,8 @@
 <meta property="og:title" content="Roomist — Rooms & Apartments in Istanbul | MATARIST">
 <meta property="og:description" content="Roomist by MATARIST: browse rooms and apartments for rent in Istanbul, organized by district.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://mataristtravel.com/roomist-covers/roomist-share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -318,14 +320,11 @@ html[lang="ar"] .other-services h3{font-family:'Cairo',sans-serif;font-weight:70
 .card .type-badge{position:absolute;bottom:10px;inset-inline-start:12px;background:rgba(21,18,27,0.72);color:var(--text-muted);font-size:0.68rem;font-weight:600;padding:3px 10px;border-radius:20px;z-index:3;text-transform:capitalize}
 .card[data-gender="girls"] .type-badge,.card[data-gender="boys"] .type-badge,.card[data-gender="mixed"] .type-badge{background:var(--accent-badge);border:1px solid var(--accent-soft);color:var(--text)}
 
-/* ===== Card photo carousel ===== */
+/* ===== Card cover picture ===== */
 .card-carousel{position:absolute;inset:0}
 .card-carousel .slide{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity 1s ease,transform 0.5s ease}
 .card-carousel .slide.active{opacity:1;z-index:1}
 .card:hover .card-carousel .slide.active{transform:scale(1.06)}
-.card .dots{position:absolute;bottom:10px;inset-inline-end:12px;display:flex;gap:4px;z-index:3}
-.card .dots .dot{width:5px;height:5px;border-radius:50%;background:rgba(243,237,228,0.4);transition:background 0.3s,transform 0.3s}
-.card .dots .dot.active{background:var(--accent);transform:scale(1.3)}
 @media(prefers-reduced-motion:reduce){.card-carousel .slide{transition:none}.card:hover .card-carousel .slide.active{transform:none}}
 .card-body{padding:16px 18px 18px;background:var(--surface)}
 .card .specs-row{display:flex;gap:14px;flex-wrap:wrap;color:var(--text-faint);font-size:0.74rem;margin-bottom:8px}
@@ -1276,16 +1275,7 @@ function applyFilters(){
   setTimeout(renderGrid, 250);
 }
 
-// Per-card auto-rotating photo carousel. Tracked separately from render so
-// that re-rendering the grid (filters, language change) always clears any
-// previous timers before starting fresh ones — otherwise stale intervals
-// would keep firing against detached DOM nodes.
-let cardCarouselTimers = [];
-function clearCardCarousels(){ cardCarouselTimers.forEach(id => clearInterval(id)); cardCarouselTimers = []; }
 function prefersReducedMotion(){ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
-
-const CARD_CAROUSEL_MAX_PHOTOS = 6;
-const CARD_CAROUSEL_INTERVAL_MS = 4000;
 
 // Hero backdrop crossfade between the .hero-bg slides declared in the
 // markup. Static (first slide only) under prefers-reduced-motion.
@@ -1334,39 +1324,6 @@ function observeReveal(){
   document.querySelectorAll('.reveal:not(.in-view)').forEach(el=>io.observe(el));
 }
 
-function startCardCarousels(){
-  if(prefersReducedMotion()) return;
-  document.querySelectorAll('.img-wrap[data-carousel]').forEach(wrap=>{
-    const slides = wrap.querySelectorAll('.slide');
-    const dots = wrap.querySelectorAll('.dot');
-    if(slides.length <= 1) return; // single photo: shown normally, no animation
-    let current = 0;
-    let paused = false;
-    wrap.addEventListener('mouseenter', ()=>{ paused = true; });
-    wrap.addEventListener('mouseleave', ()=>{ paused = false; });
-    const id = setInterval(()=>{
-      if(paused) return;
-      slides[current].classList.remove('active');
-      dots[current] && dots[current].classList.remove('active');
-      current = (current + 1) % slides.length;
-      slides[current].classList.add('active');
-      dots[current] && dots[current].classList.add('active');
-    }, CARD_CAROUSEL_INTERVAL_MS);
-    cardCarouselTimers.push(id);
-  });
-}
-
-// A still frame of the room's video, for listings that have no photos.
-function videoThumb(l){
-  for(const u of (l.videoUrls || [])){
-    const drive = String(u).match(/drive\.google\.com\/file\/d\/([\w-]+)/);
-    if(drive) return `https://drive.google.com/thumbnail?id=${drive[1]}&sz=w800`;
-    const yt = String(u).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
-    if(yt) return `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg`;
-  }
-  return '';
-}
-
 function requestCard(t){
   return `<button type="button" class="request-card" onclick="openSubscribeModal()"><b>${t.act_seeker_title}</b><span>${t.act_seeker_sub}</span></button>`;
 }
@@ -1376,7 +1333,6 @@ function goToRooms(){
 }
 
 function renderGrid(){
-  clearCardCarousels();
   const lang = window.currentLang || 'en';
   const t = translations[lang];
   const grid = document.getElementById('grid');
@@ -1388,25 +1344,20 @@ function renderGrid(){
     return;
   }
   const cards = items.map(l=>{
-    const photoKeys = l.coverVideo && videoThumb(l) ? [] : (l.photos || []).slice(0, CARD_CAROUSEL_MAX_PHOTOS);
-    const photoUrls = photoKeys.map(k => `/.netlify/functions/accommodation-listings?photo=${encodeURIComponent(k)}`);
     const theme = genderTheme(l.genderPolicy);
     const genderBadge = theme === 'girls' ? `<span class="gender-badge">${t.girls_badge}</span>` : theme === 'boys' ? `<span class="gender-badge">${t.boys_badge}</span>` : theme === 'mixed' ? `<span class="gender-badge">${t.mixed_badge}</span>` : '';
     const typeLabel = t['type_'+l.roomType] || l.roomType || '';
-    const slidesHtml = photoUrls.length
-      ? photoUrls.map((src,i)=>`<img class="slide${i===0?' active':''}" src="${src}" loading="lazy" alt="${escapeHtml(l.title)}" onerror="this.style.display='none'">`).join('')
-      : videoThumb(l) ? `<img class="slide active" src="${videoThumb(l)}" loading="lazy" referrerpolicy="no-referrer" alt="${escapeHtml(l.title)}" onerror="this.style.display='none'">` : '';
-    const dotsHtml = photoUrls.length > 1
-      ? `<div class="dots">${photoUrls.map((_,i)=>`<span class="dot${i===0?' active':''}"></span>`).join('')}</div>`
+    // One still cover per card, so a card never rotates to a bathroom or kitchen.
+    const slidesHtml = l.cover
+      ? `<img class="slide active" src="${escapeHtml(l.cover)}" loading="lazy" referrerpolicy="no-referrer" alt="${escapeHtml(l.title)}" onerror="this.style.display='none'">`
       : '';
     const isRented = l.status === 'rented';
     return `<a class="card reveal${isRented ? ' is-rented' : ''}" data-gender="${theme}" href="/accommodation/${l.slug}?lang=${lang}">
       <div class="accent-bar"></div>
-      <div class="img-wrap"${photoUrls.length > 1 ? ' data-carousel' : ''}>
+      <div class="img-wrap">
         ${genderBadge}
         <div class="card-carousel">${slidesHtml}</div>
-        ${dotsHtml}
-        ${!photoUrls.length && (l.videoUrls||[]).length ? `<span class="video-badge">▶ ${t.watch_video}</span>` : ''}
+        ${!(l.photos||[]).length && (l.videoUrls||[]).length ? `<span class="video-badge">▶ ${t.watch_video}</span>` : ''}
         <span class="type-badge">${escapeHtml(typeLabel)}</span>
         ${isRented ? `<div class="rented-overlay">${t.currently_rented}</div>` : ''}
       </div>
@@ -1425,7 +1376,6 @@ function renderGrid(){
   });
   cards.splice(Math.min(6, cards.length), 0, requestCard(t));
   grid.innerHTML = cards.join('');
-  startCardCarousels();
   observeReveal();
 }
 
@@ -1733,12 +1683,11 @@ function addCaptainResults(listings, lang){
   const wrap = document.createElement('div');
   wrap.className = 'captain-results';
   wrap.innerHTML = listings.map(l=>{
-    const photoKey = (l.photos||[])[0];
-    const src = photoKey ? `/.netlify/functions/accommodation-listings?photo=${encodeURIComponent(photoKey)}` : '';
+    const src = l.cover || '';
     const theme = genderTheme(l.genderPolicy);
     const genderLabel = theme==='girls' ? (lang==='ar'?'بنات':'Girls') : theme==='boys' ? (lang==='ar'?'شباب':'Boys') : theme==='mixed' ? (lang==='ar'?'مكس':'Mixed') : '';
     return `<a class="captain-card" href="/accommodation/${l.slug}?lang=${lang}" target="_blank" rel="noopener">
-      <img src="${src}" onerror="this.style.visibility='hidden'" alt="">
+      <img src="${escapeHtml(src)}" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" alt="">
       <div class="captain-card-body">
         <div class="captain-card-title">${escapeHtml(l.title||'')}</div>
         <div class="captain-card-meta">${escapeHtml(l.district||'')}${genderLabel?' · '+genderLabel:''}${l.status==='rented'?' · '+t.rented:''}</div>

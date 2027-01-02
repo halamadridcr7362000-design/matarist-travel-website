@@ -8,6 +8,7 @@ const { getAllListings, toPublicListing, isPubliclyVisible } = require("./_lib/a
 const { verifyToken } = require("./_lib/accommodation-security");
 const { slugify } = require("./accommodation-listings");
 const { DISTRICTS } = require("./_lib/istanbul-districts");
+const { photoPath } = require("./_lib/cover");
 
 const SITE = "https://mataristtravel.com";
 const WHATSAPP = "905451218167";
@@ -103,10 +104,10 @@ function findRelatedListings(pub, allListings) {
 }
 
 function relatedCardHtml(pubL, lang) {
-  const img = pubL.photos && pubL.photos[0] ? `/.netlify/functions/accommodation-listings?photo=${encodeURIComponent(pubL.photos[0])}` : "";
+  const img = pubL.cover;
   const typeLabel = ROOM_TYPE_LABEL[pubL.roomType] || pubL.roomType;
   return `<a class="related-card" href="/accommodation/${pubL.slug}?lang=${lang}">
-    ${img ? `<img src="${img}" loading="lazy" alt="${escapeHtml(pubL.title)}">` : `<div class="related-card-noimg"><i class="fa-solid fa-image"></i></div>`}
+    ${img ? `<img src="${img}" loading="lazy" referrerpolicy="no-referrer" alt="${escapeHtml(pubL.title)}">` : `<div class="related-card-noimg"><i class="fa-solid fa-image"></i></div>`}
     <div class="related-card-body">
       <div class="related-card-title">${escapeHtml(pubL.title)}</div>
       <div class="related-card-meta">${escapeHtml(pubL.district)} &middot; ${escapeHtml(typeLabel)}</div>
@@ -272,6 +273,8 @@ ${GA_SNIPPET}
 <meta property="og:title" content="${escapeHtml(t.title(district))}">
 <meta property="og:description" content="${escapeHtml(t.desc(district))}">
 <meta property="og:type" content="website">
+<meta property="og:image" content="${SITE}/roomist-covers/roomist-share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#15121b;--surface:#241c30;--gold:#b8955e;--gold-light:#d4b480;--text:#f3ede4;--text-muted:#a99bb0;--border:#362c42}
@@ -326,18 +329,30 @@ function renderListing(listing, lang, previewToken, allListings) {
   // ride along on the image URL itself instead.
   const previewQS = isPreview ? `&preview=${encodeURIComponent(previewToken)}` : "";
   const photoUrl = (k) => `/.netlify/functions/accommodation-listings?photo=${encodeURIComponent(k)}${previewQS}`;
-  const firstPhoto = pub.photos && pub.photos[0] ? `${SITE}${photoUrl(pub.photos[0])}` : "";
+  // The cover comes first everywhere: top of the gallery, lightbox and link
+  // preview. It is either one of the photos (already first in pub.photos) or a
+  // still taken from the listing's own video.
+  const photos = pub.photos || [];
+  const coverKey = photos.find((k) => pub.cover === photoPath(k));
+  const coverUrl = coverKey ? photoUrl(coverKey) : pub.cover;
+  const galleryUrls = [coverUrl, ...photos.filter((k) => k !== coverKey).map(photoUrl)].filter(Boolean);
+  const ogImage = coverUrl && coverUrl.startsWith("/") ? `${SITE}${coverUrl}` : coverUrl;
   const rentedBadge = pub.status === "rented" ? `<div class="status-badge status-rented">${t.rented}</div>` : "";
   const theme = genderTheme(pub.genderPolicy);
   const genderLabels = GENDER_BADGE[lang] || GENDER_BADGE.en;
   const genderBadge = theme === "girls" ? `<div class="status-badge status-gender">${genderLabels.girls}</div>` : theme === "boys" ? `<div class="status-badge status-gender">${genderLabels.boys}</div>` : theme === "mixed" ? `<div class="status-badge status-gender">${genderLabels.mixed}</div>` : "";
 
-  const photos = pub.photos || [];
-  const allPhotoUrls = photos.map(photoUrl);
-  let galleryHtml = photos.length
-    ? `<div class="gallery ${photos.length === 1 ? "single" : ""}">
-        <div class="gallery-main"><img src="${photoUrl(photos[0])}" loading="lazy" alt="${escapeHtml(pub.title)}" onclick="openLightbox(0)"></div>
-        ${photos.length > 1 ? `<div class="gallery-side">${photos.slice(1, 5).map((k, i) => `<img src="${photoUrl(k)}" loading="lazy" alt="${escapeHtml(pub.title)}" onclick="openLightbox(${i + 1})">`).join("")}</div>` : ""}
+  const videoUrls = Array.isArray(pub.videoUrls) ? pub.videoUrls.filter(Boolean) : [];
+  const videoEmbeds = videoUrls.map((u) => videoEmbedHtml(u, t.watchVideo)).filter(Boolean).join("");
+  // Every listing has the same layout: room picture on top, video further down
+  // with a button on the picture that jumps to it.
+  const videoHtml = videoEmbeds ? `<div class="section" id="video"><h3>${t.video}</h3>${videoEmbeds}</div>` : "";
+  const playButton = videoEmbeds ? `<a class="gallery-play" href="#video">&#9654; ${t.watchVideo}</a>` : "";
+  const img = (src, i) => `<img src="${escapeHtml(src)}" loading="${i ? "lazy" : "eager"}" referrerpolicy="no-referrer" alt="${escapeHtml(pub.title)}" onclick="openLightbox(${i})">`;
+  const galleryHtml = galleryUrls.length
+    ? `<div class="gallery ${galleryUrls.length === 1 ? "single" : ""}">
+        <div class="gallery-main">${img(galleryUrls[0], 0)}${playButton}</div>
+        ${galleryUrls.length > 1 ? `<div class="gallery-side n${Math.min(galleryUrls.length - 1, 4)}">${galleryUrls.slice(1, 5).map((u, i) => img(u, i + 1)).join("")}</div>` : ""}
       </div>`
     : `<div class="gallery-empty"><i class="fa-solid fa-image"></i></div>`;
 
@@ -359,12 +374,6 @@ function renderListing(listing, lang, previewToken, allListings) {
        </script>
        <div class="map-gmaps-link"><a href="https://www.google.com/maps?q=${pub.lat},${pub.lng}" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square"></i> ${t.googleMaps}</a></div>`
     : "";
-  const videoUrls = Array.isArray(pub.videoUrls) ? pub.videoUrls.filter(Boolean) : [];
-  const videoEmbeds = videoUrls.map((u) => videoEmbedHtml(u, t.watchVideo)).filter(Boolean).join("");
-  const videoSection = videoEmbeds ? `<div class="section"><h3>${t.video}</h3>${videoEmbeds}</div>` : "";
-  const videoOnTop = (!photos.length || pub.coverVideo) && !!videoEmbeds;
-  if (videoOnTop) galleryHtml = videoSection + (photos.length ? galleryHtml : "");
-  const videoHtml = videoOnTop ? "" : videoSection;
   const cueText = { en: "Price and details below", ar: "السعر والتفاصيل تحت", tr: "Fiyat ve detaylar aşağıda" }[lang] || "Price and details below";
   const langLinks = [["en", "English"], ["ar", "العربية"], ["tr", "Türkçe"]]
     .map(([code, name]) => `<a class="${code === lang ? "on" : ""}" href="?lang=${code}${previewQS}">${name}</a>`).join("");
@@ -385,7 +394,10 @@ ${GA_SNIPPET}
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${canonical}">
-${firstPhoto ? `<meta property="og:image" content="${firstPhoto}">` : ""}
+${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">
+<meta property="og:image:alt" content="${title}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${escapeHtml(ogImage)}">` : ""}
 ${isPreview ? `<meta name="robots" content="noindex, nofollow">` : ""}
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -469,13 +481,18 @@ h1{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:0 0 6px;line-height:1.2}
 .gallery-main{height:100%;overflow:hidden;position:relative}
 .gallery-main::after{content:"";position:absolute;inset:0;background:linear-gradient(to top, rgba(21,18,27,0.35) 0%, transparent 35%);pointer-events:none}
 .gallery-main img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer;transition:transform 0.5s ease}
+.gallery-play{position:absolute;z-index:2;inset-inline-start:14px;bottom:14px;background:rgba(21,18,27,0.85);border:1px solid var(--gold);color:#fff;font-weight:700;font-size:0.85rem;padding:9px 16px;border-radius:30px;text-decoration:none}
 .gallery-main:hover img{transform:scale(1.045)}
 .gallery-side{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(2,1fr);gap:8px;height:100%}
 .gallery-side img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer;transition:transform 0.5s ease}
 .gallery-side img:hover{transform:scale(1.08)}
+.gallery-side img{min-height:0}
+.gallery-side.n1{grid-template-columns:1fr;grid-template-rows:100%}
+.gallery-side.n2{grid-template-columns:1fr}
+.gallery-side.n3 img:first-child{grid-column:1/-1}
 .gallery-empty{height:260px;border-radius:16px;background:var(--surface);border:2px solid var(--accent-soft);display:flex;align-items:center;justify-content:center;color:var(--text-faint);font-size:2rem;margin-bottom:28px}
 @media(prefers-reduced-motion:reduce){.gallery-main img,.gallery-side img{transition:none}}
-@media(max-width:640px){.gallery{grid-template-columns:1fr;height:auto}.gallery-side{grid-template-columns:1fr 1fr;grid-template-rows:1fr;height:120px}.gallery-main img{height:220px}}
+@media(max-width:640px){.gallery{grid-template-columns:1fr;grid-template-rows:auto;height:auto}.gallery-main{height:260px}.gallery-side,.gallery-side.n1,.gallery-side.n2{grid-template-columns:none;grid-template-rows:100%;grid-auto-flow:column;grid-auto-columns:1fr;height:110px}.gallery-side.n3 img:first-child{grid-column:auto}}
 .lightbox{position:fixed;inset:0;background:rgba(10,8,14,0.94);display:none;align-items:center;justify-content:center;z-index:1000;padding:24px}
 .lightbox.open{display:flex}
 .lightbox img{max-width:min(92vw,1100px);max-height:86vh;object-fit:contain;border-radius:10px}
@@ -731,7 +748,7 @@ ${relatedHtml}
 // Photos clicked in the gallery open here. Uses the full photo list (not
 // just the few shown in the grid) so visitors can browse every photo even
 // if a listing has more than fit on screen.
-const LIGHTBOX_PHOTOS = ${JSON.stringify(allPhotoUrls)};
+const LIGHTBOX_PHOTOS = ${JSON.stringify(galleryUrls)};
 let lightboxIndex = 0;
 function openLightbox(i){
   lightboxIndex = i;

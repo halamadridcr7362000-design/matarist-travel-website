@@ -11,6 +11,7 @@ const {
   toPublicListing,
   isPubliclyVisible,
 } = require("./_lib/accommodation-store");
+const { resolveCover } = require("./_lib/cover");
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -180,7 +181,7 @@ async function handleGet(event) {
     if (!session) {
       return { statusCode: 401, headers: jsonHeaders(), body: JSON.stringify({ error: "Unauthorized" }) };
     }
-    return { statusCode: 200, headers: jsonHeaders(), body: JSON.stringify({ listings }) };
+    return { statusCode: 200, headers: jsonHeaders(), body: JSON.stringify({ listings: listings.map((l) => ({ ...l, coverUrl: resolveCover(l).url })) }) };
   }
 
   const pub = listings.filter(isPubliclyVisible).map(toPublicListing);
@@ -351,7 +352,21 @@ async function handlePost(event) {
     return { statusCode: 200, headers: jsonHeaders(), body: JSON.stringify({ listing: listings[idx] }) };
   }
 
+  // Choose (or, with an empty key, un-choose) the photo used as the cover.
+  if (action === "setCover") {
+    const key = String(body.photoKey || "");
+    if (key && !(listings[idx].photos || []).includes(key)) {
+      return { statusCode: 400, headers: jsonHeaders(), body: JSON.stringify({ error: "Not a photo of this listing" }) };
+    }
+    listings[idx].cover = key;
+    if (key) listings[idx].coverVideo = false; // a chosen photo replaces "cover from video"
+    listings[idx].updatedAt = Date.now();
+    await saveAllListings(listings);
+    return { statusCode: 200, headers: jsonHeaders(), body: JSON.stringify({ listing: listings[idx] }) };
+  }
+
   if (action === "removePhoto") {
+    if (listings[idx].cover === body.photoKey) listings[idx].cover = "";
     listings[idx].photos = (listings[idx].photos || []).filter((k) => k !== body.photoKey);
     listings[idx].updatedAt = Date.now();
     await saveAllListings(listings);

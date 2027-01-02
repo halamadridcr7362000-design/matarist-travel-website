@@ -3,6 +3,7 @@
 // "orders" store used by aviation — this is the fix that prevents a
 // full-array rewrite on one side from ever clobbering the other.
 const { getStore } = require("@netlify/blobs");
+const { resolveCover } = require("./cover");
 
 const LISTINGS_KEY = "all-listings";
 const TRANSACTIONS_KEY = "all-transactions";
@@ -59,6 +60,11 @@ const PUBLIC_LISTING_FIELDS = [
 function toPublicListing(listing) {
   const out = {};
   for (const f of PUBLIC_LISTING_FIELDS) out[f] = listing[f];
+  // `cover` is the resolved picture address. When it is one of the photos,
+  // that photo also moves to the front, so photos[0] agrees with it.
+  const cover = resolveCover(listing);
+  out.cover = cover.url;
+  if (cover.key) out.photos = [cover.key, ...listing.photos.filter((k) => k !== cover.key)];
   return out;
 }
 

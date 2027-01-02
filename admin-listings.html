@@ -73,6 +73,8 @@ tr.clickable:hover td{background:var(--surface2)}
 .photo-thumb .ctrl{position:absolute;bottom:2px;right:2px;display:flex;gap:2px}
 .photo-thumb button{background:rgba(0,0,0,0.7);color:#fff;border:none;border-radius:4px;width:18px;height:18px;font-size:10px;cursor:pointer}
 .photo-thumb .pos-badge{position:absolute;top:2px;left:2px;background:rgba(0,0,0,0.7);color:#fff;font-size:10px;font-weight:700;border-radius:4px;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+.photo-thumb .cover-btn{position:absolute;top:2px;right:2px}
+.photo-thumb .cover-btn.on{background:var(--gold,#b8955e);color:#000}
 .photo-thumb.dragging{opacity:0.35;cursor:grabbing}
 .photo-thumb.drag-over{box-shadow:inset 0 0 0 2px var(--gold,#b8955e);transform:scale(1.03)}
 .photo-row-hint{font-size:0.76rem;color:var(--text-muted);margin:-6px 0 8px}
@@ -287,7 +289,7 @@ tr.clickable:hover td{background:var(--surface2)}
       </div>
       <div class="form-row"><label>Approximate location — click the map to set the pin</label><div id="mini-map"></div></div>
       <div class="form-row"><label>Photos</label>
-        <div class="photo-row-hint">Drag a photo and drop it where you want — the number in the corner shows its order. Photo #1 is the cover photo.</div>
+        <div class="photo-row-hint">Drag a photo and drop it where you want — the number in the corner shows its order. Press ★ on a photo of the room to make it the cover (listing page, cards and shared links). Press ★ again to go back to the automatic choice.</div>
         <div class="photo-row" id="lf-photos"></div>
         <input type="file" id="lf-photo-input" accept="image/*" multiple onchange="handlePhotoUpload(event)">
       </div>
@@ -715,6 +717,7 @@ function videoStill(l){
 function photoSrc(key){ return `${LISTINGS_URL}?photo=${encodeURIComponent(key)}`; }
 function coverSrc(l){
   if(!l) return '';
+  if(l.coverUrl) return l.coverUrl; // the same cover the public site shows
   const still=videoStill(l);
   if(l.coverVideo && still) return still;
   return (l.photos&&l.photos[0]) ? photoSrc(l.photos[0]) : still;
@@ -1142,6 +1145,7 @@ function renderPhotos(photos){
       ondrop="photoDrop(event,'${key}')"
       ondragend="photoDragEnd(event)">
       <span class="pos-badge">${i+1}</span>
+      <button type="button" class="cover-btn${key===currentCover()?' on':''}" title="Cover photo" onclick="setCover('${key}')">★</button>
       <img src="${LISTINGS_URL}?photo=${encodeURIComponent(key)}" draggable="false">
       <div class="ctrl">
         ${i>0?`<button onclick="movePhoto('${key}',-1)">&larr;</button>`:''}
@@ -1152,6 +1156,23 @@ function renderPhotos(photos){
 }
 
 let draggedPhotoKey = null;
+
+function currentCover(){
+  const l = listingsCache.find(x=>x.id===currentListingId);
+  return (l && l.cover) || '';
+}
+
+async function setCover(key){
+  const photoKey = key===currentCover() ? '' : key;
+  const res = await fetch(LISTINGS_URL,{method:'POST',headers:authHeaders(),body:JSON.stringify({action:'setCover',id:currentListingId,photoKey})});
+  if(!res.ok){ showToast('Could not set the cover', 'error'); return; }
+  const data = await res.json();
+  // the server clears "cover from video" when a photo is chosen
+  if(photoKey) document.getElementById('lf-cover-video').checked = false;
+  await loadListings(); // refreshes the thumbnails with the new cover
+  renderPhotos(data.listing.photos||[]);
+  showToast(photoKey ? 'Cover set' : 'Automatic cover restored', 'success');
+}
 
 function photoDragStart(e, key){
   draggedPhotoKey = key;
